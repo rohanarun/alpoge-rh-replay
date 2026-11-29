@@ -114,28 +114,19 @@ lemma one_add_inv_pow_ten_pow_le :
     _ = rexp u := by simp [u, field]
     _ ≤ 1 + S.b⁻¹ ^ 9 := by linarith [le_abs_self (rexp u - 1), abs_of_nonneg hu]
 
-/-- For `0 ≤ u ≤ 1 / 1000` one has `(1 + u⁶) ((1 + u⁹)² (1 + u⁶) + u¹⁰) ≤ 1 + u⁴`. With `u = b⁻¹`
+/-- For `0 ≤ u ≤ 1 / 2` one has `(1 + u⁶) ((1 + u⁹)² (1 + u⁶) + u¹⁰) ≤ 1 + u⁴`. With `u = b⁻¹`
 this collects the error factors in `sieve_constant_le`. -/
 lemma one_add_pow_six_mul_add_pow_ten_le_one_add_pow_four {u : ℝ} (hu : 0 ≤ u)
-    (hu_le : u ≤ 1 / 1000) :
+    (hu_le : u ≤ 1 / 2) :
     (1 + u ^ 6) * ((1 + u ^ 9) * (1 + u ^ 9) * (1 + u ^ 6) + u ^ 10) ≤ 1 + u ^ 4 := by
-  -- All powers on the left are at most `s = u ^ 4 / 100`.
-  have hu_one : u ≤ 1 := by linarith
-  set s : ℝ := u ^ 4 / 100 with hs_def
-  have hs : 0 ≤ s := by positivity
-  have hs_one : s ≤ 1 := by linarith [pow_le_one₀ hu hu_one (n := 4)]
-  have h_six : u ^ 6 ≤ s := by
-    have h_sq : u ^ 2 ≤ 1 / 100 := by nlinarith
-    calc u ^ 6 = u ^ 4 * u ^ 2 := by ring
-      _ ≤ u ^ 4 * (1 / 100) := by gcongr
-      _ = s := by ring
-  have h_nine : u ^ 9 ≤ s := (pow_le_pow_of_le_one hu hu_one (by norm_num)).trans h_six
-  have h_ten : u ^ 10 ≤ s := (pow_le_pow_of_le_one hu hu_one (by norm_num)).trans h_six
+  -- Factor the excess over 1 as u⁴ times a polynomial with nonnegative coefficients.
+  let errorFactor (t : ℝ) := t ^ 2 * ((1 + t ^ 3 + t ^ 9) * ((1 + t ^ 6) * (1 + t ^ 9) + 1) +
+    t ^ 4 * (1 + t ^ 6))
+  have hfactor : errorFactor u ≤ errorFactor (1 / 2) := by dsimp [errorFactor]; gcongr
   calc
-    _ ≤ (1 + s) * ((1 + s) * (1 + s) * (1 + s) + s) := by gcongr
-    _ = 1 + s * (5 + 7 * s + 4 * s ^ 2 + s ^ 3) := by ring
-    _ ≤ 1 + s * (5 + 7 * 1 + 4 * 1 ^ 2 + 1 ^ 3) := by gcongr
-    _ ≤ 1 + u ^ 4 := by linarith
+    _ = 1 + u ^ 4 * errorFactor u := by dsimp [errorFactor]; ring
+    _ ≤ 1 + u ^ 4 * 1 := by gcongr; exact hfactor.trans (by norm_num [errorFactor])
+    _ = _ := by rw [mul_one]
 
 /-- The normalising constant `r` of the main term, used with `k = 𝔰.k - 1`: the product over the
 infinite places of √`openCellConst` and powers of the squared scales `frameScaleSq` of the frame
@@ -343,7 +334,7 @@ lemma sieve_constant_le [S.IsAdmissible] {kPred numSieved : ℕ} (hk : 𝔰.k = 
       exact le_of_eq (by ring)
     _ ≤ r ^ 2 * ((1 + S.b⁻¹ ^ 4) * y) := by
       grw [one_add_pow_six_mul_add_pow_ten_le_one_add_pow_four (by positivity)
-        (by simpa using inv_anti₀ (by simp) S.thousand_le_b)]
+        (by simpa using inv_anti₀ (by simp) S.two_le_b)]
     _ = _ := by ring
 
 /-- The square of the normalising constant is positive. -/
