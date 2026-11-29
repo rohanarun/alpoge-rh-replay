@@ -45,19 +45,33 @@ variable (d q) in
 otherwise. -/
 noncomputable def countError (t : ℝ) : ℝ := ∑ n ∈ Icc 0 ⌊t⌋₊, lambdaKResidueClass d q n - t / φ q
 
-/-- Let `d` be a prime and `q ≠ 0`, and let `λ(n) = lambdaKResidueClass d q n` be `Λ(n) (1 - (n/d))`
-for `n ≡ 1` mod `q` and `0` otherwise. The error `𝓔_q(t) = countError d q t`, that is
-`∑_{n ≤ t} λ(n) - t / φ(q)`, satisfies `|𝓔_q(t)| ≤ 13 t` for `t ≥ 0`, by Chebyshev's bound. -/
-lemma abs_countError_le {t : ℝ} (ht : 0 ≤ t) : |countError d q t| ≤ 13 * t := by
-  have h_sum : ∑ n ∈ Icc 0 ⌊t⌋₊, lambdaKResidueClass d q n ≤ 2 * (6 * t) := by
+/-- The Chebyshev estimate for `ψ` gives `ψ(t) ≤ 3t`. Apply the logarithm's tangent
+bound at `√t / (5/2)` to bound the correction `2√t log t` by `(8/5)t`. -/
+private lemma psi_le_three_mul {t : ℝ} (ht : 0 ≤ t) : Chebyshev.psi t ≤ 3 * t := by
+  by_cases h : 1 ≤ t
+  · have ht₀ := zero_lt_one.trans_le h
+    have hlog := log_le_sub_one_of_pos (div_pos (sqrt_pos.2 ht₀) (by norm_num : (0 : ℝ) < 5 / 2))
+    rw [log_div (sqrt_pos.2 ht₀).ne' (by norm_num), log_sqrt ht] at hlog
+    have h_log_mid : Real.log (5 / 2 : ℝ) ≤ 1 :=
+      (log_le_iff_le_exp (by norm_num)).2 (by linarith [exp_one_gt_d9])
+    have h_log_t : Real.log t ≤ 4 / 5 * √t := by linarith
+    have h_log_four : Real.log 4 ≤ 7 / 5 := by linarith [log_four_eq, log_two_lt_d9]
+    nlinarith only [Chebyshev.psi_le h, mul_le_mul_of_nonneg_left h_log_t (sqrt_nonneg t),
+      mul_le_mul_of_nonneg_right h_log_four ht, sq_sqrt ht]
+  · rw [Chebyshev.psi_eq_zero_of_lt_two (by linarith)]
+    positivity
+
+/-- The weighted Chebyshev sum is between `0` and `2ψ(t)`, and its centering term
+`t / φ(q)` is between `0` and `t`. Thus `|countError d q t| ≤ 6t`. -/
+lemma abs_countError_le {t : ℝ} (ht : 0 ≤ t) : |countError d q t| ≤ 6 * t := by
+  have h_sum : ∑ n ∈ Icc 0 ⌊t⌋₊, lambdaKResidueClass d q n ≤ 2 * (3 * t) := by
     grw [lambdaKResidueClass_le_two_mul_vonMangoldt, ← mul_sum, ← Chebyshev.psi_eq_sum_Icc,
-      Chebyshev.psi_le_const_mul_self ht]
-    gcongr
-    linarith [log_four_eq, log_two_lt_d9]
-  grw [countError, abs_sub, abs_of_nonneg (sum_nonneg fun n _ ↦ lambdaKResidueClass_nonneg d q n),
-    abs_of_nonneg (by positivity), h_sum,
-    div_le_self ht (mod_cast totient_pos.2 (NeZero.pos q) : (1 : ℝ) ≤ φ q)]
-  linarith
+      psi_le_three_mul ht]
+  rw [countError, abs_le]
+  constructor
+  · linarith [sum_nonneg (s := Icc 0 ⌊t⌋₊) fun n _ ↦ lambdaKResidueClass_nonneg d q n,
+      div_le_self ht (mod_cast totient_pos.2 (NeZero.pos q) : (1 : ℝ) ≤ φ q)]
+  · linarith [show 0 ≤ t / φ q by positivity]
 
 omit [NeZero q] in
 /-- Let `d` be a prime and let `λ(n) = lambdaKResidueClass d q n` be `Λ(n) (1 - (n/d))` for `n ≡ 1`
@@ -110,41 +124,45 @@ lemma primeRemainder_eq_integral_countError_sub {y : ℝ} (hy : 1 ≤ y) :
   simp only [pow_zero, mul_one, div_one, pow_one, h_div_mul_cancel, h_abel]
   ring
 
+/-- The smoothed prime remainder varies by at most `6 log (z / y)` on any interval
+`1 ≤ y ≤ z`, since the integrand in Abel summation is bounded in absolute value by `6 / t`. -/
+lemma abs_primeRemainder_sub_le_log {y z : ℝ} (hy : 1 ≤ y) (hyz : y ≤ z) :
+    |primeRemainder d q z - primeRemainder d q y| ≤ 6 * Real.log (z / y) := by
+  have hy₀ := zero_lt_one.trans_le hy
+  rw [primeRemainder_eq_integral_countError_sub (hy.trans hyz),
+    primeRemainder_eq_integral_countError_sub hy, sub_sub_sub_cancel_right, intervalIntegral.integral_interval_sub_left
+      (intervalIntegrable_countError_div_sq le_rfl (hy.trans hyz))
+      (intervalIntegrable_countError_div_sq le_rfl hy),
+    ← integral_one_div_of_pos hy₀ (hy₀.trans_le hyz), ← intervalIntegral.integral_const_mul,
+    ← Real.norm_eq_abs]
+  apply intervalIntegral.norm_integral_le_of_norm_le hyz
+  · filter_upwards with t ht
+    have ht₀ := hy₀.trans ht.1
+    rw [norm_eq_abs, abs_div, abs_of_nonneg (sq_nonneg t)]
+    calc |countError d q t| / t ^ 2 ≤ 6 * t / t ^ 2 := by gcongr; exact abs_countError_le ht₀.le
+      _ = 6 * (1 / t) := by field
+  · apply ContinuousOn.intervalIntegrable_of_Icc hyz
+    fun_prop (disch := intro t ht; exact (hy₀.trans_le ht.1).ne')
+
 /-- Let `d` be a prime and `q ≠ 0`, and let `λ(n) = lambdaKResidueClass d q n` be `Λ(n) (1 - (n/d))`
 for `n ≡ 1` mod `q` and `0` otherwise. The remainder `R_q = primeRemainder d q`, that is
 `R_q(y) = ∑_{n ≤ y} λ(n) (1/n - 1/y) - log y / φ(q) - c_q`, varies slowly:
 `|R_q(z) - R_q(y)| ≤ 13 (z - y) / y` for `1 ≤ y ≤ z`. -/
 lemma abs_primeRemainder_sub_le {y z : ℝ} (hy : 1 ≤ y) (hyz : y ≤ z) :
     |primeRemainder d q z - primeRemainder d q y| ≤ 13 * ((z - y) / y) := by
-  -- The difference is the integral over `[y, z]` of `𝓔_q(t) t⁻²`, which is at most `13 / y` there.
-  have h_bound (t : ℝ) (ht : t ∈ Set.uIoc y z) : ‖countError d q t / t ^ 2‖ ≤ 13 / y := by
-    obtain ⟨hyt, -⟩ : y < t ∧ t ≤ z := by rwa [Set.uIoc_of_le hyz] at ht
-    have ht_pos : 0 < t := by linarith
-    calc ‖countError d q t / t ^ 2‖ ≤ 13 * t / t ^ 2 := by
-          grw [norm_eq_abs, abs_div, abs_countError_le ht_pos.le, abs_of_pos (pow_pos ht_pos 2)]
-      _ ≤ 13 / y := by grw [hyt]; simp [field]
-  calc |primeRemainder d q z - primeRemainder d q y| = ‖∫ t in y..z, countError d q t / t ^ 2‖ := by
-        rw [primeRemainder_eq_integral_countError_sub hy,
-          primeRemainder_eq_integral_countError_sub (hy.trans hyz),
-          sub_sub_sub_cancel_right, intervalIntegral.integral_interval_sub_left
-            (intervalIntegrable_countError_div_sq le_rfl (hy.trans hyz))
-            (intervalIntegrable_countError_div_sq le_rfl hy), norm_eq_abs]
-    _ ≤ 13 / y * |z - y| := intervalIntegral.norm_integral_le_of_norm_le_const h_bound
-    _ = 13 * ((z - y) / y) := by rw [abs_of_nonneg (sub_nonneg.2 hyz)]; ring
+  have hy₀ := zero_lt_one.trans_le hy
+  refine (abs_primeRemainder_sub_le_log hy hyz).trans ?_
+  rw [sub_div, div_self hy₀.ne']
+  have hquot := div_pos (hy₀.trans_le hyz) hy₀
+  nlinarith [log_le_sub_one_of_pos hquot, (one_le_div hy₀).2 hyz]
 
 /-- Let `d` be a prime and `q ≠ 0`. In the variable `v = log y` the remainder
-`R_q = primeRemainder d q` is Lipschitz: `|R_q(e^v) - R_q(e^u)| ≤ 26 (v - u)` for
-`0 ≤ u ≤ v ≤ u + 1`. -/
-lemma abs_primeRemainder_exp_sub_le {u v : ℝ} (hu : 0 ≤ u) (huv : u ≤ v) (hvu : v ≤ u + 1) :
-    |primeRemainder d q (rexp v) - primeRemainder d q (rexp u)| ≤ 26 * (v - u) := by
-  have h_abs : |v - u| = v - u := abs_of_nonneg (sub_nonneg.2 huv)
-  have h_exp : rexp (v - u) - 1 ≤ 2 * (v - u) := by
-    linarith [abs_le.1 (abs_exp_sub_one_le (x := v - u) (by linarith))]
-  calc |primeRemainder d q (rexp v) - primeRemainder d q (rexp u)| ≤ 13 *
-         ((rexp v - rexp u) / rexp u) :=
-        abs_primeRemainder_sub_le (one_le_exp hu) (exp_le_exp.2 huv)
-    _ = 13 * (rexp (v - u) - 1) := by simp [Real.exp_sub, field]
-    _ ≤ 26 * (v - u) := by linarith
+`R_q = primeRemainder d q` is Lipschitz: `|R_q(e^v) - R_q(e^u)| ≤ 6 (v - u)` for
+`0 ≤ u ≤ v`. -/
+lemma abs_primeRemainder_exp_sub_le {u v : ℝ} (hu : 0 ≤ u) (huv : u ≤ v) :
+    |primeRemainder d q (rexp v) - primeRemainder d q (rexp u)| ≤ 6 * (v - u) := by
+  simpa only [← Real.exp_sub, Real.log_exp] using
+    abs_primeRemainder_sub_le_log (d := d) (q := q) (one_le_exp hu) (exp_le_exp.2 huv)
 
 /-- For a character `ψ` mod `q` let `L_ψ = entireL ψ` be `L(s, ψ)`, times `s - 1` if `ψ` is
 principal, and let `ψ' = quadTwist ψ d` be `ψ (·/d)`. If all `logDeriv L_ψ` and `logDeriv L_ψ'` have
@@ -213,7 +231,7 @@ theorem eventually_abs_primeRemainder_le (hd : d ≠ 2) (h_cop : q.Coprime d) (B
     simp [F, integral_primeRemainder hd h_cop hs, ofReal_re_logDerivMean_one hd h_cop]
   have h_bound : ∀ᶠ v : ℝ in atTop, |primeRemainder d q (rexp v)| ≤ 1 / v ^ B :=
     eventually_abs_le_inv_pow_of_transform (by fun_prop [primeRemainder, lambdaKSum])
-      (fun u v ↦ abs_primeRemainder_exp_sub_le) h_transform eventually_norm_logDerivMean_div_le B
+      (fun _ _ hu huv _ ↦ abs_primeRemainder_exp_sub_le hu huv) h_transform eventually_norm_logDerivMean_div_le B
   filter_upwards [tendsto_log_atTop.eventually h_bound, eventually_gt_atTop 0] with y hy hy_pos
   rwa [Real.exp_log hy_pos] at hy
 
