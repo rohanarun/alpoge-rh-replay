@@ -424,11 +424,8 @@ left ideal spanned by the elements with traces in `𝒥`. -/
 lemma smul_one_mem_traceLeftIdeal (h𝒥 : IsTraceIdeal 𝒥 (fun x : Y ↦ u x) p τ φ Prod.fst ε) :
     p • (1 : (MvPolynomial J O)[G]) ∈ traceLeftIdeal u 𝒥 := by
   refine mem_traceLeftIdeal_of_forall u 𝒥 fun g ↦ ?_
-  have h_act (x : Y) :
-      polyAction J (u x) (p • 1) * polyAction J (u x) (MonoidAlgebra.single g 1) =
-        (Algebra.ofId O (MvPolynomial J O)).mapMatrix (p • u x g) := by
-    rw [AlgHom.map_smul_of_tower, map_one, smul_one_mul, polyAction_single, one_smul, map_smul]
-  simpa only [h_act, ← C_algebraMap_trace, trace_smul] using h𝒥.smul_trace_mem g
+  simpa only [← trace_smul, C_algebraMap_trace, AlgHom.map_smul_of_tower, map_one,
+    polyAction_single, one_smul, smul_one_mul, map_smul] using h𝒥.smul_trace_mem g
 
 /-- If `𝒥` holds the traces of the ties against all `g` (part of `IsTraceIdeal`), then the tie
 `τ k - 1 - X j * (ε j)(φ k) * (φ k - 1)` of index `k = (j, b)` lies in the left ideal spanned by
@@ -439,29 +436,23 @@ lemma tie_mem_traceLeftIdeal (h𝒥 : IsTraceIdeal 𝒥 (fun x : Y ↦ u x) p τ
       (aeval (MonoidAlgebra.of (MvPolynomial J O) G (φ k)) (ε k.1) *
         (MonoidAlgebra.single (φ k) 1 - 1)) ∈ traceLeftIdeal u 𝒥 := by
   refine mem_traceLeftIdeal_of_forall u 𝒥 fun g ↦ ?_
-  have h_τ (x : Y) : polyAction J (u x) (MonoidAlgebra.single (τ k) 1 - 1) =
+  -- Compare the trace families one representation at a time.
+  convert h𝒥.trace_relation_mem g k using 1
+  funext x
+  have h_τ : polyAction J (u x) (MonoidAlgebra.single (τ k) 1 - 1) =
       (Algebra.ofId O (MvPolynomial J O)).mapMatrix (u x (τ k) - 1) := by
     rw [map_sub, map_sub, map_one, map_one, polyAction_single, one_smul]
-  have h_φ (x : Y) :
+  have h_φ :
       polyAction J (u x) (aeval (MonoidAlgebra.of (MvPolynomial J O) G (φ k)) (ε k.1) *
         (MonoidAlgebra.single (φ k) 1 - 1)) =
       (Algebra.ofId O (MvPolynomial J O)).mapMatrix (aeval (u x (φ k)) ((X - 1) * ε k.1)) := by
     rw [← polyAction_aeval, mul_comm (X - 1 : O[X])]
     simp
-  have h_act (x : Y) : polyAction J (u x) (MonoidAlgebra.single (τ k) 1 - 1 -
-      (MvPolynomial.X k.1 : MvPolynomial J O) •
-        (aeval (MonoidAlgebra.of (MvPolynomial J O) G (φ k)) (ε k.1) *
-          (MonoidAlgebra.single (φ k) 1 - 1))) * polyAction J (u x) (MonoidAlgebra.single g 1) =
-      (Algebra.ofId O (MvPolynomial J O)).mapMatrix ((u x (τ k) - 1) * u x g) -
-        (MvPolynomial.X k.1 : MvPolynomial J O) • (Algebra.ofId O (MvPolynomial J O)).mapMatrix
-          (aeval (u x (φ k)) ((X - 1) * ε k.1) * u x g) := by
-    rw [map_sub, map_smul, h_τ, h_φ, polyAction_single, one_smul, sub_mul, smul_mul_assoc,
-      ← map_mul, ← map_mul]
-  have h_X : algebraMap (MvPolynomial J O) (MvPolynomial J L) (MvPolynomial.X k.1) =
-      MvPolynomial.X k.1 := by simp
-  simp only [h_act]
-  simpa only [trace_sub, trace_smul, map_sub, smul_eq_mul, map_mul, h_X,
-    C_algebraMap_trace] using h𝒥.trace_relation_mem g k
+  rw [map_sub, map_smul, h_τ, h_φ, polyAction_single, one_smul, sub_mul, smul_mul_assoc,
+    ← map_mul, ← map_mul, trace_sub, trace_smul, map_sub, smul_eq_mul,
+    (algebraMap (MvPolynomial J O) (MvPolynomial J L)).map_mul,
+    ← C_algebraMap_trace, ← C_algebraMap_trace]
+  simp only [MvPolynomial.algebraMap_def, MvPolynomial.map_X]
 
 /-- Let `u x` (`x : Y`) be matrix representations of the group `G` over `O`. If the `S`-module `𝒥`
 of families `Y → L[X j]` contains the traces under the `u x` of the `p g` and of the ties times `g`,
