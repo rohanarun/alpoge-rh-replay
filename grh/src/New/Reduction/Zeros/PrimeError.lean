@@ -1,5 +1,7 @@
 module
 
+import Mathlib.Analysis.Convex.Deriv
+
 public import Mathlib.Analysis.SpecialFunctions.Complex.Analytic
 public import Mathlib.MeasureTheory.Function.Floor
 public import Mathlib.NumberTheory.LSeries.Linearity
@@ -224,6 +226,97 @@ lemma primeRemainder_eq_sum_posPart {A : ℕ} {z : ℝ} (hz_pos : 0 < z) (hz_le 
     have hn_pos : 0 < n := (mem_Icc.1 hn).1
     rw [posPart_of_nonneg (sub_nonneg.2 (by gcongr))]
     field
+
+/-- On one closed unit interval the nonlogarithmic part of the remainder is affine in
+the reciprocal cutoff. The possible extra summand at the right endpoint vanishes. -/
+private lemma primeRemainder_cell {n : ℕ} (hn : 0 < n) {y : ℝ}
+    (hny : (n : ℝ) ≤ y) (hyn : y ≤ n + 1) :
+    primeRemainder d q y =
+      (∑ m ∈ Icc 1 n, lambdaKResidueClass d q m * (1 / m - 1 / y)) -
+        y.log / φ q - re (logDerivMean d q 1) := by
+  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+  have hy := hn'.trans_le hny
+  rw [primeRemainder_eq_sum_posPart (A := n + 1) hy (Nat.floor_le_of_le (by exact_mod_cast hyn)),
+    Finset.sum_Icc_succ_top (by omega)]
+  have htop : (1 / ((n + 1 : ℕ) : ℝ) - 1 / y)⁺ = 0 := by
+    apply posPart_of_nonpos
+    apply sub_nonpos.mpr
+    exact one_div_le_one_div_of_le hy (by exact_mod_cast hyn)
+  rw [htop, mul_zero, add_zero]
+  congr 2
+  apply Finset.sum_congr rfl
+  intro m hm
+  have hmpos : (0 : ℝ) < m := by exact_mod_cast (mem_Icc.mp hm).1
+  have hmy : (m : ℝ) ≤ y := (Nat.cast_le.mpr (mem_Icc.mp hm).2).trans hny
+  rw [posPart_of_nonneg (sub_nonneg.mpr (one_div_le_one_div_of_le hmpos hmy))]
+
+/-- The gap between `log` and its chord on `[1,b]` is at most `(b - 1)²/8`. -/
+private lemma log_sub_chord_le {b t : ℝ} (hb : 1 ≤ b) (ht : 0 ≤ t) (ht' : t ≤ 1) :
+    Real.log ((1 - t) * b + t) - (1 - t) * Real.log b ≤ (b - 1) ^ 2 / 8 := by
+  have hc : ConvexOn ℝ (Set.Ici 1) (fun x : ℝ ↦ Real.log x + x ^ 2 / 2) := by
+    apply convexOn_of_hasDerivWithinAt2_nonneg (f' := fun x : ℝ ↦ x⁻¹ + x)
+      (f'' := fun x : ℝ ↦ -(x ^ 2)⁻¹ + 1) (convex_Ici _)
+    · apply ContinuousOn.add
+      · exact Real.continuousOn_log.mono fun x hx ↦ ne_of_gt (zero_lt_one.trans_le hx)
+      · fun_prop
+    · intro x hx
+      have hx' : (0 : ℝ) < x := zero_lt_one.trans_le (interior_subset hx)
+      convert ((Real.hasDerivAt_log hx'.ne').add
+        (((hasDerivAt_id x).pow 2).div_const 2)).hasDerivWithinAt using 1
+      · rfl
+      · simp
+    · intro x hx
+      have hx' : (0 : ℝ) < x := zero_lt_one.trans_le (interior_subset hx)
+      exact ((hasDerivAt_inv hx'.ne').add (hasDerivAt_id x)).hasDerivWithinAt
+    · intro x hx
+      have hx1 : 1 ≤ x := interior_subset hx
+      have hx' : 0 < x ^ 2 := by positivity [zero_lt_one.trans_le hx1]
+      change 0 ≤ -(x ^ 2)⁻¹ + 1
+      rw [← one_div]
+      have := (div_le_one hx').mpr (by nlinarith [sq_nonneg (x - 1)] : 1 ≤ x ^ 2)
+      linarith
+  have h := hc.2 hb (show (1 : ℝ) ∈ Set.Ici 1 from le_rfl) (sub_nonneg.mpr ht') ht
+    (by ring : (1 - t) + t = 1)
+  simp only [smul_eq_mul, mul_one, Real.log_one, one_pow, zero_add] at h
+  have hcoef : t * (1 - t) ≤ 1 / 4 := by nlinarith [sq_nonneg (t - 1 / 2)]
+  nlinarith [mul_le_mul_of_nonneg_right hcoef (sq_nonneg (b - 1))]
+
+/-- Between two adjacent integer cutoffs the remainder is bounded by its reciprocal-coordinate
+chord with additive error at most `1 / (8 φ(q) n²)`. The weights themselves contribute no error. -/
+lemma primeRemainder_le_reciprocal_chord {n : ℕ} (hn : 0 < n) {y : ℝ}
+    (hny : (n : ℝ) ≤ y) (hyn : y ≤ n + 1) :
+    let t := (y - n) * (n + 1) / y
+    primeRemainder d q y ≤
+      (1 - t) * primeRemainder d q n + t * primeRemainder d q (n + 1 : ℝ) +
+      1 / (8 * φ q * (n : ℝ) ^ 2) := by
+  set x : ℝ := (n : ℝ)
+  have hx : 0 < x := Nat.cast_pos.mpr hn
+  have hy : 0 < y := hx.trans_le hny
+  have hφ : (0 : ℝ) < φ q := by exact_mod_cast Nat.totient_pos.mpr (NeZero.pos q)
+  let t := (y - x) * (x + 1) / y
+  change _ ≤ (1 - t) * _ + t * _ + _
+  have ht : 0 ≤ t := div_nonneg (mul_nonneg (sub_nonneg.mpr hny) (by positivity)) hy.le
+  have ht' : t ≤ 1 := (div_le_iff₀ hy).2 (by nlinarith [mul_nonneg hx.le (sub_nonneg.mpr hyn)])
+  have hrec : 1 / y = (1 - t) / x + t / (x + 1) := by dsimp [t]; field_simp; ring
+  have hu : (x + 1) / y = (1 - t) * ((x + 1) / x) + t := by field_simp at hrec ⊢; linarith
+  have hgap := log_sub_chord_le (b := (x + 1) / x) (by rw [le_div_iff₀ hx]; linarith) ht ht'
+  rw [← hu, Real.log_div (by positivity) hy.ne', Real.log_div (by positivity) hx.ne'] at hgap
+  have hb : (x + 1) / x - 1 = 1 / x := by field_simp; ring
+  rw [hb] at hgap
+  have hcell (z : ℝ) (hz : x ≤ z) (hz' : z ≤ x + 1) := primeRemainder_cell (d := d) (q := q) hn hz hz'
+  rw [hcell y hny hyn, hcell x le_rfl (by linarith), hcell (x + 1) (by linarith) le_rfl]
+  have hsum :
+      (∑ m ∈ Icc 1 n, lambdaKResidueClass d q m * (1 / m - 1 / y)) =
+      (1 - t) * (∑ m ∈ Icc 1 n, lambdaKResidueClass d q m * (1 / m - 1 / x)) +
+      t * (∑ m ∈ Icc 1 n, lambdaKResidueClass d q m * (1 / m - 1 / (x + 1))) := by
+    rw [mul_sum, mul_sum, ← sum_add_distrib, hrec]
+    exact sum_congr rfl fun m _ ↦ by ring
+  rw [hsum]
+  have hscaled := div_le_div_of_nonneg_right hgap hφ.le
+  change _ ≤ _ + 1 / (8 * (φ q : ℝ) * x ^ 2)
+  have herr : (1 / x) ^ 2 / 8 / (φ q) = 1 / (8 * (φ q : ℝ) * x ^ 2) := by field_simp
+  rw [herr] at hscaled
+  linear_combination hscaled
 
 /-- In the remainder `primeRemainder d q z = ∑_{1 ≤ n ≤ z} λ(n) (1/n - 1/z) - log z / φ(q) - re
 G_q(1)` with `z > 0`, the sum equals `A⁻¹ ∑_{1 ≤ n ≤ A} λ(n) (A/n - A/z)⁺` for any integer

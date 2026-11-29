@@ -47,3 +47,5 @@ alternative transfer directly from the integer estimate. For a prescribed
 $\varepsilon>0$, choosing $0<\delta<\min(1/100,\varepsilon/6)$ gives
 strict exponent slack, so $C$ itself works eventually at
 $-1/2+\varepsilon$. The calculation concerns the interpolation step only.
+
+The pointwise upper bound by the reciprocal-coordinate chord, including the factor $1/(8\varphi(q)n^2)$, is now formalized in `New.primeRemainder_le_reciprocal_chord`. [Lean proof](../src/New/Reduction/Zeros/PrimeError.lean)
