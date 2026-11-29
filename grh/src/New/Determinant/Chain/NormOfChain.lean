@@ -311,39 +311,28 @@ theorem exists_adjoint_chain_comp_eq_smul_rallisProduct (D : Data P) :
         ∏ i ∈ Ioc 0 D.m, ∏ j ∈ Ioc i D.m, D.quotientRatio i j ϑ)) ∧
       ∀ ϑ : D.MFoldTwist, (D.Θ ϑ).adjoint ∘ₗ D.Θ ϑ =
         (c ϑ * (D.descentPair ϑ 1).twistFactor ^ D.m) • D.rallisProduct ϑ := by
-  -- The Gram form of the chain gives the operator identity. If `c 1 ≠ 0`, divide by `c 1` to get
-  -- the modulus of `c`; if `c 1 = 0`, the target forms are zero and any factor serves.
   obtain ⟨c, h_modulus, h_gram⟩ := D.exists_inner_chain_eq
   let ratio (ϑ : D.MFoldTwist) : ℝ := ∏ i ∈ Ioc 0 D.m, ∏ j ∈ Ioc i D.m, D.quotientRatio i j ϑ
-  by_cases hc_one : c 1 = 0
-  · have h_injective : Function.Injective (D.Θ 1) :=
+  rcases subsingleton_or_nontrivial D.targetForms with h | h
+  · refine ⟨1, 0, fun ϑ ↦ ratio ϑ, one_pos, fun ϑ ↦ ?_, fun _ ↦ Subsingleton.elim _ _⟩
+    rw [Complex.norm_real, Real.norm_of_nonneg (D.prod_quotientRatio_nonneg ϑ)]
+    simp
+  -- A nonzero target form has nonzero image under the untwisted chain, so its Gram scalar is nonzero.
+  have hc : c 1 ≠ 0 := by
+    obtain ⟨y, hy⟩ := exists_ne (0 : D.targetForms)
+    have hinj : Function.Injective (D.Θ 1) :=
       (D.lowerChainAtLevel_injective 1).comp D.targetForms.injective_subtype
-    have h_forms_zero (y : D.targetForms) : y = 0 := by
-      have h_inner : inner ℂ (D.Θ 1 y) (D.Θ 1 y) = 0 := by
-        rw [h_gram, hc_one, zero_mul, zero_mul]
-      have h_image : D.Θ 1 y = 0 := inner_self_eq_zero.1 h_inner
-      exact (map_eq_zero_iff (D.Θ 1) h_injective).1 h_image
-    have h_end (S : End ℂ D.targetForms) : S = 0 := LinearMap.ext fun y ↦ h_forms_zero (S y)
-    have h_norm (ϑ : D.MFoldTwist) :
-        ‖(ratio ϑ : ℂ)‖ = 1 * ((ϑ.normQ : ℝ) ^ ((0 : ℤ) / 2 : ℝ) * ratio ϑ) := by
-      rw [Complex.norm_real, Real.norm_of_nonneg (D.prod_quotientRatio_nonneg ϑ), Int.cast_zero,
-        zero_div, Real.rpow_zero, one_mul, one_mul]
-    refine ⟨1, 0, fun ϑ ↦ ratio ϑ, one_pos, h_norm, fun ϑ ↦ ?_⟩
-    rw [h_end ((D.Θ ϑ).adjoint ∘ₗ D.Θ ϑ), h_end (D.rallisProduct ϑ), smul_zero]
-  · obtain ⟨e, h_div⟩ : ∃ e : ℤ, ∀ ϑ : D.MFoldTwist,
-        ‖c ϑ / c 1‖ = (ϑ.normQ : ℝ) ^ (e / 2 : ℝ) * ratio ϑ :=
-      h_modulus.exists_norm_div_eq_mul_prod_quotientRatio hc_one
-    have h_pos : 0 < ‖c 1‖ := norm_pos_iff.2 hc_one
-    have h_norm (ϑ : D.MFoldTwist) :
-        ‖c ϑ‖ = ‖c 1‖ * ((ϑ.normQ : ℝ) ^ (e / 2 : ℝ) * ratio ϑ) :=
-      calc ‖c ϑ‖ = ‖c 1‖ * (‖c ϑ‖ / ‖c 1‖) := (mul_div_cancel₀ ‖c ϑ‖ h_pos.ne').symm
-        _ = ‖c 1‖ * ((ϑ.normQ : ℝ) ^ (e / 2 : ℝ) * ratio ϑ) := by rw [← norm_div, h_div]
-    have h_inner (ϑ : D.MFoldTwist) (x y : D.targetForms) :
-        inner ℂ x (((D.Θ ϑ).adjoint ∘ₗ D.Θ ϑ) y) =
-          inner ℂ x (((c ϑ * (D.descentPair ϑ 1).twistFactor ^ D.m) • D.rallisProduct ϑ) y) := by
+    intro hc
+    have h_zero : inner ℂ (D.Θ 1 y) (D.Θ 1 y) = 0 := by
+      simpa only [hc, zero_mul] using h_gram 1 y y
+    exact hy ((map_eq_zero_iff (D.Θ 1) hinj).1 (inner_self_eq_zero.1 h_zero))
+  obtain ⟨e, he⟩ := h_modulus.exists_norm_div_eq_mul_prod_quotientRatio hc
+  refine ⟨‖c 1‖, e, c, norm_pos_iff.2 hc, fun ϑ ↦ ?_, fun ϑ ↦ ?_⟩
+  · have h := he ϑ
+    rw [norm_div, div_eq_iff (norm_ne_zero_iff.2 hc)] at h
+    exact h.trans (mul_comm ..)
+  · exact LinearMap.ext fun y ↦ ext_inner_left ℂ fun x ↦ by
       rw [comp_apply, adjoint_inner_right, h_gram, LinearMap.smul_apply, inner_smul_right]
-    refine ⟨‖c 1‖, e, c, h_pos, h_norm, fun ϑ ↦ ?_⟩
-    exact LinearMap.ext fun y ↦ ext_inner_left ℂ fun x ↦ h_inner ϑ x y
 
 /-- There are a constant `C > 0` and an integer `e` such that for every `m`-fold twist `ϑ` `det (Θ*
 Θ) = (C (Nm Q) ^ (e / 2) ∏_{1 ≤ i < j ≤ m} quotientRatio i j ϑ) ^ d ∏_{1 ≤ j ≤ m} λ_j`. Here
