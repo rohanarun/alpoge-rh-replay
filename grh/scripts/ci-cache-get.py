@@ -158,6 +158,8 @@ def fetch(key, maximum=MAX_JSON):
                 if response.status != 200:
                     raise ValueError(f"unexpected cache HTTP status: {response.status}")
                 data = response.read(maximum + 1)
+                if len(data) <= maximum and response.length:
+                    raise http.client.IncompleteRead(data, response.length)
             break
         except urllib.error.HTTPError as error:
             if error.code == 404:
