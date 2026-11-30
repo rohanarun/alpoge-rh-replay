@@ -565,15 +565,20 @@ lemma IsDualFamily.quotMean_stdAddChar_mul_integral {E : Type*} [Field E] [Numbe
   let ψ (z : 𝔸 E) : ℂ := stdAddChar E (toAdele ξ * z)
   have h_shift (x : 𝔸 E) : (quotMean (ratAdeles E) fun z ↦ ψ z * η ↑(z + x)) =
       (quotMean (ratAdeles E) fun z ↦ ψ z * η z) * ψ (-x) := by
-    have h_per : IsContPeriodic (ratAdeles E) fun y : 𝔸 E ↦ ofReal (η ↑(y + x)) :=
-      ⟨by fun_prop, by simp +contextual [← eq_zero_iff]⟩
-    simpa [ψ, mul_comm] using (mul_quotMean_translate h_per ξ (-x)).symm
+    have h_per : IsContPeriodic (ratAdeles E) fun y : 𝔸 E ↦ ofReal (η ↑(y + x)) := by
+      refine ⟨by fun_prop, fun γ hγ y ↦ ?_⟩
+      change ofReal (η ↑(γ + y + x)) = ofReal (η ↑(y + x))
+      rw [add_assoc, mk_add, (eq_zero_iff γ).2 hγ, zero_add]
+    simpa only [ψ, add_assoc, neg_add_cancel, add_zero, mul_comm] using
+      (mul_quotMean_translate h_per ξ (-x)).symm
   -- `F` is integrable and the other factors are measurable and bounded by one
   have h_int : Integrable (fun p : (𝔸 E ⧸ ratAdeles E) × 𝔸 E ↦ ψ p.1.out * η (p.1 + p.2) * F p.2)
       ((addHaarMeasure ⊤).prod volume) :=
     (hF.comp_snd _).ofReal.bdd_mul (c := 1)
       ((isDualFamily_ratAdeles.periodic ξ).integrable_out.aestronglyMeasurable.comp_fst.mul
-        (by fun_prop)) (.of_forall fun p ↦ by simpa [ψ, norm_coe] using hη_le _)
+        (by fun_prop)) (.of_forall fun p ↦ by
+          simpa only [ψ, norm_mul, Circle.norm_coe, one_mul, Complex.norm_real] using
+            hη_le (p.1 + p.2))
   -- exchange the mean over `z` and the integral over `x`, then apply `h_shift`
   simp only [ψ, quotMean, mk_add, out_eq'] at h_shift ⊢
   simp only [← integral_const_mul, ← mul_assoc]
