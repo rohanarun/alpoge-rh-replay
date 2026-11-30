@@ -370,9 +370,12 @@ lemma norm_sum_jacobiSym_le {m : ℕ} (h_odd : Odd m) (h_not_sq : ¬IsSquare m) 
   -- We have `(-v/m) = (-1/m) (v/m)`, so a sign comes out of the sum.
   have h_neg (v : ℕ) : (J(-v | m) : ℂ) = ψ (-1) * ψ v := by simp [← hψ hm, ← map_mul]
   calc _ = ‖ψ (-1)‖ * ‖∑ v ∈ Ioc 0 X, ψ v‖ := by simp_rw [h_neg, ← mul_sum, norm_mul]
-    _ ≤ 2 * √m * (1 + Real.log m) := by
+    _ ≤ √(8 / 3) * √m * (1 + Real.log m) := by
       grw [ψ.norm_le_one, one_mul,
         polya_vinogradov (dirichletCharacter_jacobiSym_ne_one h_odd h_not_sq (hψ hm)) X]
+    _ ≤ 2 * √m * (1 + Real.log m) := by
+      gcongr
+      exact (Real.sqrt_le_iff).2 ⟨by norm_num, by norm_num⟩
 
 /-- If the odd part `n°` of `n ≠ 0` is not a square, then, for `δ > 0`, the sums of `(-v/n°)` over
 `v ≤ X` are at most `2 (1 + 2 / δ) n ^ (1/2 + δ/2)` in absolute value. -/
