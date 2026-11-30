@@ -34,9 +34,9 @@ Pólya–Vinogradov inequality, because theta series keep all sums short.
    `≪ T ^ (2 + ε)` for every `ε > 0`.
 4. By reciprocity `(n/d) = (-d/n°)`, so 2 and 3 give the count, with `T² = N X`, after passing from
    `ξ` to the primitive character that induces it.
-5. If all primes of an invertible class were bad, the sum of `log p / p` over the class would
-   converge; it diverges, so some prime of the class is not bad
-   (`exists_entireL_quadTwist_ne_zero`).
+5. If all sufficiently large primes of an invertible class were bad, the sum of `log p / p` over the class would
+   converge; it diverges, so arbitrarily large primes of the class are not bad
+   (`exists_gt_entireL_quadTwist_ne_zero`).
 
 Notions from other files:
 * `gaussianMonomial j` is the weight `w(z) = z ^ j e^(-π z²)` of parity `j`, and `gaussianMellin j`
@@ -791,22 +791,22 @@ lemma zero_density_quadTwist {N : ℕ} [NeZero N] {β γ : ℝ} (hβ : 1 / 2 < �
   exact (Nat.le_mul_of_pos_left d (NeZero.pos _)).trans h_cond
 
 /-- **Choice of the prime.** Let `β > 1/2`, `H` real and `a` an invertible class mod `N` all of
-whose primes are `≡ 7 mod 8` and prime to `N`. For some prime `d` of the class no `L(s, ξ (·/d))`,
+whose primes are `≡ 7 mod 8` and prime to `N`. For some prime `d > B` of the class no `L(s, ξ (·/d))`,
 `ξ` mod `N`, vanishes in `β ≤ re s`, `|im s| ≤ H`. Here `quadTwist ξ d` is `ξ (·/d)`, and
 `entireL` is `L`, as the twists are not principal.
 
-The bound on bad primes is played against the divergence of `∑ log p / p` over the class
+The bound on bad primes is compared with the divergence of `∑ log p / p` over the class
 (Dirichlet), so the prime number theorem for progressions is not needed. -/
-lemma exists_entireL_quadTwist_ne_zero {N : ℕ} [NeZero N] {β : ℝ} (H : ℝ) {a : ZMod N}
+lemma exists_gt_entireL_quadTwist_ne_zero (B : ℕ) {N : ℕ} [NeZero N] {β : ℝ} (H : ℝ) {a : ZMod N}
     (hβ : 1 / 2 < β) (ha : IsUnit a)
     (h_class : ∀ d : Primes, ((d : ℕ) : ZMod N) = a → (d : ℕ) % 8 = 7 ∧ N.Coprime d) :
-    ∃ d : Primes, ((d : ℕ) : ZMod N) = a ∧ ∀ (ξ : DirichletCharacter ℂ N) (s : ℂ),
+    ∃ d : Primes, B < (d : ℕ) ∧ ((d : ℕ) : ZMod N) = a ∧ ∀ (ξ : DirichletCharacter ℂ N) (s : ℂ),
       β ≤ s.re → |s.im| ≤ H → entireL (quadTwist ξ d) s ≠ 0 := by
   classical
   -- We may assume `β < 1`, as a smaller `β` gives a larger box.
   wlog hβ_lt : β < 1 generalizing β with h_lt_one
-  · obtain ⟨d, hd, h_ne⟩ := h_lt_one (β := 3 / 4) (by norm_num) (by norm_num)
-    exact ⟨d, hd, fun ξ s h_re ↦ h_ne ξ s (by linarith)⟩
+  · obtain ⟨d, hB, hd, h_ne⟩ := h_lt_one (β := 3 / 4) (by norm_num) (by norm_num)
+    exact ⟨d, hB, hd, fun ξ s h_re ↦ h_ne ξ s (by linarith)⟩
   let γ := (β - 1 / 2) / (8 * (2 - β))
   have h_width : 0 < 2 - β := by linarith
   have hγ : 0 < γ := div_pos (sub_pos.mpr hβ) (by positivity)
@@ -815,30 +815,35 @@ lemma exists_entireL_quadTwist_ne_zero {N : ℕ} [NeZero N] {β : ℝ} (H : ℝ)
     div_lt_div_of_pos_left (sub_pos.mpr hβ) (by positivity) (by linarith)
   -- A positive power saving makes the bad primes' total logarithmic weight converge.
   by_contra! h_all
-  have h_bad (d : Primes) (hd_class : ((d : ℕ) : ZMod N) = a) :
+  have h_bad (d : Primes) (hB : B < (d : ℕ)) (hd_class : ((d : ℕ) : ZMod N) = a) :
       IsBadPrime a β H d := by
-    obtain ⟨ξ, s, h_re, h_im, h_zero⟩ := h_all d hd_class
+    obtain ⟨ξ, s, h_re, h_im, h_zero⟩ := h_all d hB hd_class
     obtain ⟨h8, h_coprime⟩ := h_class d hd_class
     rw [entireL, ite_eq_right (quadTwist_ne_one ξ _ (by omega) h_coprime)] at h_zero
     exact ⟨hd_class, ξ, ⟨s, h_re, h_im, h_zero⟩⟩
-  let f (n : ℕ) : ℂ := if n.Prime ∧ n = a then 1 else 0
+  let f (n : ℕ) : ℂ := if B < n ∧ n.Prime ∧ n = a then 1 else 0
   have h_count : (fun X ↦ ∑ n ∈ Icc 1 X, ‖f n‖) =O[atTop] fun X : ℕ ↦ (X : ℝ) ^ (1 - γ) := by
     refine .trans (.of_norm_le fun X ↦ ?_)
       (zero_density_quadTwist hβ hβ_lt hγ hγ_lt H fun d hd ↦ h_class ⟨d, hd⟩)
     simp only [f, apply_ite norm, norm_one, norm_zero, sum_boole, Real.norm_natCast, Nat.cast_le]
-    -- Every prime of the class is bad, so it is counted by `zero_density_quadTwist`.
+    -- Every prime of the class above the cutoff is bad, so it is counted by `zero_density_quadTwist`.
     refine card_le_card fun d hd ↦ ?_
-    obtain ⟨hd_mem, hd_prime, hd_class⟩ := mem_filter.1 hd
+    obtain ⟨hd_mem, hdB, hd_prime, hd_class⟩ := mem_filter.1 hd
     exact mem_filter.2 ⟨by simpa [Nat.one_le_iff_ne_zero, Nat.pos_iff_ne_zero] using hd_mem,
-      h_bad ⟨d, hd_prime⟩ hd_class⟩
+      h_bad ⟨d, hd_prime⟩ hdB hd_class⟩
   have h_conv : LSeriesSummable f (1 - γ / 2) :=
     LSeriesSummable_of_sum_norm_bigO h_count (sub_nonneg.mpr hγ_le) (by simp; linarith)
   have h_log : LSeriesSummable (logMul f) 1 := LSeriesSummable_logMul_of_lt_re
     (h_conv.abscissaOfAbsConv_le.trans_lt (mod_cast by simpa))
-  -- The terms `Λ(p) / p` of the divergent series are those of this one, as `Λ(p) = log p`.
-  refine not_summable_residueClass_prime_div ha (h_log.norm.of_norm_bounded fun n ↦ ?_)
-  change ‖(if n.Prime then residueClass a n else 0) / n‖ ≤ ‖term (logMul f) 1 n‖
-  simp +contextual [f, Set.indicator, term, apply_ite, ite_and, ← natCast_log,
-    vonMangoldt_apply_prime]
+  -- Removing all terms up through `B` preserves divergence of the prime series.
+  let w (n : ℕ) : ℝ := (if n.Prime then residueClass a n else 0) / n
+  have h_tail : Summable (fun n ↦ if B < n then w n else 0) := by
+    refine h_log.norm.of_norm_bounded fun n ↦ ?_
+    by_cases hn : B < n
+    · simp +contextual [w, f, hn, Set.indicator, term, apply_ite, ite_and, ← natCast_log,
+        vonMangoldt_apply_prime]
+    · simp [hn]
+  exact not_summable_residueClass_prime_div ha (h_tail.congr_atTop
+    ((eventually_gt_atTop B).mono fun n hn ↦ ite_eq_left hn))
 
 end New
