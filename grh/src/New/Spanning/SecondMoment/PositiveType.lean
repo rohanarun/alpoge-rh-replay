@@ -25,12 +25,13 @@ Notions from other files:
 
 ## Main definitions and results
 
-* `New.card_mul_sum_det_eq_zero_le`: let `k` be a field with `q` elements, `π` a representation by
-  `n × n` matrices over `k`, `A₀` and `A₁` two `n × m` matrices and `Θ ≥ 0` of positive type.
+* `New.card_sub_one_mul_sum_det_eq_zero_le`: let `k` be a field with `q` elements, `π` a
+  representation by `n × n` matrices over `k`, `A₀` and `A₁` two `n × m` matrices and `Θ ≥ 0` of
+  positive type.
   Suppose that, for `v ≠ 0`, the stabilisers of `A₀ v` under `π` and of `A₁ v` under the
   contragredient of `π` have `Θ`-mass at most `Y ≥ 0`. Then the set where `det (A₁ᵀ π(s) A₀)`
-  vanishes has mass at most `(2 Θ(G) + q ^ (|m| + |n| / 2) Y) / q`. The proof counts the kernel with
-  an additive character and uses Cauchy–Schwarz.
+  vanishes has mass at most `(Θ(G) + q ^ (|m| + |n| / 2) Y) / (q - 1)`. The proof counts the
+  nonzero kernel vectors using an additive character and Cauchy–Schwarz.
 
 ## Relation to the literature
 
@@ -153,16 +154,16 @@ lemma card_le_card_filter_vecMul_eq_zero [DecidableEq m] [Fintype k] [DecidableE
 elements, and let `π' s` be the inverse transpose of `π s`. Let `A₀` and `A₁` be two `n × m`
 matrices, and let `Θ ≥ 0` be of positive type: `Θ (a⁻¹ * b) = ⟪u a, u b⟫`. Suppose that, for every
 `v ≠ 0`, each of two sums of `Θ` is at most `Y ≥ 0`: the sum over the `s` with `π s` fixing `A₀ v`,
-and the sum over the `s` with `π' s` fixing `A₁ v`. Then `q · Θ {s | det (A₁ᵀ π(s) A₀) = 0} ≤ 2
-Θ(G) + q ^ (|m| + |n| / 2) Y`. -/
-lemma card_mul_sum_det_eq_zero_le [DecidableEq m] [Fintype k] [DecidableEq k] (π : G →* GL n k)
-    (A₀ A₁ : Matrix n m k) {Θ : G → ℝ} (hΘ : ∀ s : G, 0 ≤ Θ s)
+and the sum over the `s` with `π' s` fixing `A₁ v`. Then
+`(q − 1) · Θ {s | det (A₁ᵀ π(s) A₀) = 0} ≤ Θ(G) + q ^ (|m| + |n| / 2) Y`. -/
+lemma card_sub_one_mul_sum_det_eq_zero_le [DecidableEq m] [Fintype k] [DecidableEq k]
+    (π : G →* GL n k) (A₀ A₁ : Matrix n m k) {Θ : G → ℝ} (hΘ : ∀ s : G, 0 ≤ Θ s)
     (hu : ∀ a b : G, ⟪u a, u b⟫_ℂ = Θ (a⁻¹ * b)) (Y : ℝ) (hY : 0 ≤ Y)
     (h_fix₀ : ∀ v : m → k, v ≠ 0 → ∑ s : G with A₀ *ᵥ v = π s • A₀ *ᵥ v, Θ s ≤ Y)
     (h_fix₁ : ∀ v : m → k, v ≠ 0 →
       ∑ s : G with A₁ *ᵥ v = invTransposeGL (π s) • A₁ *ᵥ v, Θ s ≤ Y) :
-    Fintype.card k * ∑ s : G with (A₁ᵀ * (π s).val * A₀).det = 0, Θ s ≤
-      2 * ∑ s : G, Θ s +
+    ((Fintype.card k : ℝ) - 1) * ∑ s : G with (A₁ᵀ * (π s).val * A₀).det = 0, Θ s ≤
+      ∑ s : G, Θ s +
         Fintype.card k ^ Fintype.card m * √(Fintype.card k ^ Fintype.card n) * Y := by
   -- With `ψ` a primitive additive character, `∑ y, 𝔼 v, ψ (yᵀ Z v)` counts the left kernel of
   -- `Z = A₁ᵀ π(s) A₀`, which has at least `q` elements if `det Z = 0`. Sum against `Θ` over `s`
@@ -196,13 +197,22 @@ lemma card_mul_sum_det_eq_zero_le [DecidableEq m] [Fintype k] [DecidableEq k] (�
     rw [← re_expect, expect_sum_comm]
     simp [W, ← expect_mul, Fintype.expect_eq_sum_div_card, sum_addChar_dotProduct hψ, ite_div,
       sum_filter, apply_ite Complex.re]
-  calc card k * ∑ s with (Z s).det = 0, Θ s
-      ≤ ∑ s, #{y | y ᵥ* Z s = 0} * Θ s := by
-        rw [mul_sum, sum_filter]
-        gcongr with s
-        split_ifs with hs
-        · exact mul_le_mul_of_nonneg_right (mod_cast card_le_card_filter_vecMul_eq_zero hs) (hΘ s)
-        · exact mul_nonneg (Nat.cast_nonneg _) (hΘ s)
+  -- Every left kernel contains zero, including the nonsingular ones. A singular minor
+  -- therefore contributes at least `q - 1` additional vectors.
+  have kernel_lower : ((card k : ℝ) - 1) * (∑ s with (Z s).det = 0, Θ s) + ∑ s, Θ s ≤
+      ∑ s, #{y | y ᵥ* Z s = 0} * Θ s := by
+    rw [mul_sum, sum_filter, ← sum_add_distrib]
+    refine sum_le_sum fun s _ ↦ ?_
+    split_ifs with hs
+    · calc _ = (card k : ℝ) * Θ s := by ring
+           _ ≤ _ := mul_le_mul_of_nonneg_right
+             (mod_cast card_le_card_filter_vecMul_eq_zero hs) (hΘ s)
+    · have h_one : 1 ≤ #{y | y ᵥ* Z s = 0} := Finset.card_pos.mpr ⟨0, by simp⟩
+      simpa using mul_le_mul_of_nonneg_right
+        (show (1 : ℝ) ≤ #{y | y ᵥ* Z s = 0} by exact_mod_cast h_one) (hΘ s)
+  suffices h : ∑ s, #{y | y ᵥ* Z s = 0} * Θ s ≤ 2 * (∑ s, Θ s) + card k ^ card m * r * Y by
+    linarith only [kernel_lower, h]
+  calc ∑ s, #{y | y ᵥ* Z s = 0} * Θ s
     _ = ∑ y : m → k, ∑ s with y ᵥ* Z s = 0, Θ s := by
       simp only [sum_filter, natCast_card_filter, sum_mul, boole_mul]
       exact sum_comm

@@ -329,7 +329,7 @@ a `FrameVector` at `w` is a nonzero vector of their span, taken modulo `w` or mo
 Suppose that the stabilizer in `Γ` of any such vector carries at most a proportion `b^(-6k)` of the
 sum of `β` over `Γ`. Let `l < 𝔰.n`, and let `δ_l` be the leading minor of size `l` of the
 `frameGram` of the component `s 0 w` over the residue field at `w`. Then the `s` in `Γ` with
-`δ_l = 0` carry at most a proportion `3 / b¹⁰`. -/
+`δ_l = 0` carry at most a proportion `2 / (b¹⁰ - 1)`. -/
 lemma sum_leadingMinor_eq_zero_le {V : Type*} [NormedAddCommGroup V]
     [InnerProductSpace ℂ V] {β : S.ResidueGL → ℝ} (h_nonneg : ∀ s : S.ResidueGL, 0 ≤ β s)
       {u : S.ResidueGL → V}
@@ -339,7 +339,7 @@ lemma sum_leadingMinor_eq_zero_le {V : Type*} [NormedAddCommGroup V]
       (∑ s : Γ, β s.val) / S.b ^ (6 * 𝔰.k)) (l : Fin 𝔰.n) :
     ∑ s : Γ with leadingMinor ((S.latticeMiddle (ResField (w : FinPlace E))).frameGram
         (s.val 0 w).val) l.castSucc = 0, β s.val ≤
-      3 * (∑ s : Γ, β s.val) / S.b ^ 10 := by
+      2 * (∑ s : Γ, β s.val) / (S.b ^ 10 - 1) := by
   -- `δ_l` is the determinant of the pairings of the first `l` frame vectors with their images.
   have hb : 0 < S.b := b_pos
   set total : ℝ := ∑ s : Γ, β s.val
@@ -379,17 +379,20 @@ lemma sum_leadingMinor_eq_zero_le {V : Type*} [NormedAddCommGroup V]
     refine h_le_of_fixes ⟨true, _, h_coord v hv⟩ _ fun s hs ↦ ?_
     rw [mem_vectorFixer_true, mulVec_mulVec v, mulVec_mulVec v]
     exact hs.symm
-  rw [le_div_iff₀' (by positivity)]
-  calc _ ≤ card (ResField w.val) * ∑ s with ((J * e)ᵀ * (π s).val * e).det = 0, β s.val := by
+  have hb_pow : 1 < S.b ^ 10 := one_lt_pow₀ (by linarith [S.thousand_le_b]) (by decide)
+  rw [le_div_iff₀' (sub_pos.2 hb_pow)]
+  calc _ ≤ ((card (ResField w.val) : ℝ) - 1) *
+          ∑ s with ((J * e)ᵀ * (π s).val * e).det = 0, β s.val := by
         simp only [h_det, h_card]
-        exact mul_le_mul_of_nonneg_right (S.le_levelPrime 0) (sum_nonneg fun s _ ↦ h_nonneg s)
-    _ ≤ 2 * total + card (ResField w.val) ^ card (Fin l.castSucc) *
+        exact mul_le_mul_of_nonneg_right (sub_le_sub_right (S.le_levelPrime 0) 1)
+          (sum_nonneg fun s _ ↦ h_nonneg s)
+    _ ≤ total + card (ResField w.val) ^ card (Fin l.castSucc) *
         √(card (ResField w.val) ^ card 𝔰.BesselIndex) * (total / stabFactor) :=
-      card_mul_sum_det_eq_zero_le π e (J * e) (fun s ↦ h_nonneg s) (fun a b ↦ h_posType a b) _
-        (by positivity) h_fix_vector h_fix_form
-    _ ≤ 2 * total + stabFactor * (total / stabFactor) := by
+      card_sub_one_mul_sum_det_eq_zero_le π e (J * e) (fun s ↦ h_nonneg s)
+        (fun a b ↦ h_posType a b) _ (by positivity) h_fix_vector h_fix_form
+    _ ≤ total + stabFactor * (total / stabFactor) := by
       grw [h_card, Fintype.card_fin, Fin.val_castSucc, levelPrime_pow_mul_sqrt_le]
-    _ = 3 * total := by field
+    _ = 2 * total := by field
 
 open scoped Classical in
 /-- Let the filling `S` be admissible (`IsAdmissible`), with `k = 𝔰.k` the rank of `X₀` and `S.b`
@@ -422,7 +425,12 @@ lemma sum_not_isOpenElement_le {V : Type*} [NormedAddCommGroup V]
         refine le_trans ?_ (single_le_sum (fun l _ ↦ ite_nonneg (h_nonneg s) le_rfl) (mem_univ l))
         rw [ite_eq_left hl]
     _ ≤ card (Fin 𝔰.n) • (3 * (∑ s : Γ, β s.val) / S.b ^ 10) :=
-      sum_le_card_nsmul _ _ _ fun l _ ↦ sum_leadingMinor_eq_zero_le h_nonneg h_posType h_stab l
+      sum_le_card_nsmul _ _ _ fun l _ ↦ (sum_leadingMinor_eq_zero_le h_nonneg h_posType h_stab l).trans
+        (by
+          have hb_ten : 3 ≤ S.b ^ 10 :=
+            le_trans (by linarith) (le_self_pow₀ S.one_le_b (by norm_num))
+          apply (div_le_div_iff₀ (by linarith) (by positivity)).2
+          nlinarith [mul_nonneg h_total_nonneg (sub_nonneg.2 hb_ten)])
     _ ≤ (S.b ^ 4)⁻¹ * ∑ s : Γ, β s.val := by
       -- `3 n ≤ 3 b ≤ b⁶`
       have h_three : 3 ≤ S.b ^ 5 := le_trans (by linarith) (le_self_pow₀ S.one_le_b (by norm_num))
