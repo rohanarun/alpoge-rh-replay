@@ -107,8 +107,8 @@ def git(root, *args):
 
 
 def source_modules(root, sha):
-    listed = subprocess.check_output(["git", "-C", str(root), "ls-tree", "-r", "-z", "--name-only", f"{sha}:src"],
-                                     text=True).split("\0")
+    listed = subprocess.check_output(["git", "-C", str(root), "ls-tree", "-r", "-z", "--full-tree",
+                                      "--name-only", f"{sha}:./src"], text=True).split("\0")
     paths = [path for path in listed if path]
     if not paths or not all(path.endswith(".lean") for path in paths):
         raise ValueError("src must hold Lean files only")
