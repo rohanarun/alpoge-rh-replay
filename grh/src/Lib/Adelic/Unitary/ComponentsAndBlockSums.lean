@@ -60,7 +60,17 @@ variable {E : Type*} [Field E] [NumberField E] {n : Type*} [Fintype n] [Decidabl
 lemma map_evalAt_cutGL (w : FinPlace E) (S : Set (FinPlace E)) [Decidable (w ∈ S)]
     (g : GL n (𝔸f E)) :
     (cutGL (idem_mul_self S) g).map (evalAt w) = if w ∈ S then g.map (evalAt w) else 1 := by
-  aesop (add simp [cutGL, Matrix.one_apply])
+  have h_idem : evalAt w (idem S) = if w ∈ S then 1 else 0 := by
+    by_cases hw : w ∈ S <;> simp [evalAt_apply, hw]
+  apply Units.ext
+  change (idem S • g.val + (1 - idem S) • 1).map (evalAt w) = _
+  rw [Matrix.map_add _ (map_add _), Matrix.map_smul' _ _ _ (map_mul _),
+    Matrix.map_smul' _ _ _ (map_mul _), Matrix.map_one _ (map_zero _) (map_one _),
+    map_sub, map_one, h_idem]
+  by_cases hw : w ∈ S
+  · simp only [ite_eq_left hw, one_smul, sub_self, zero_smul, add_zero]
+    rfl
+  · simp only [ite_eq_right hw, zero_smul, sub_zero, one_smul, zero_add, Units.val_one]
 
 /-- A matrix over the finite adeles lies in `intGL n (Ô E) = GL_n(Ô)` (entries of `g` and `g⁻¹` in
 `Ô`), where `Ô` is the ring of integral finite adeles, if and only if its component at each place
