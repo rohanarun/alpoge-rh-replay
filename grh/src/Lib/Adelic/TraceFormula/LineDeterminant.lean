@@ -120,8 +120,13 @@ lemma exists_finset_maxGenEigenspace_eq_bot (A : End ℂ B) (A' : End ℂ B') (�
     Submodule.finite_ne_bot_of_iSupIndep A.independent_maxGenEigenspace
   have h_finite' : {ν : ℂ | A'.maxGenEigenspace ν ≠ ⊥}.Finite :=
     Submodule.finite_ne_bot_of_iSupIndep A'.independent_maxGenEigenspace
-  exact ⟨insert μ (h_finite.toFinset ∪ h_finite'.toFinset), Finset.mem_insert_self _ _,
-    by simp +contextual, by simp +contextual⟩
+  refine ⟨insert μ (h_finite.toFinset ∪ h_finite'.toFinset), Finset.mem_insert_self _ _, ?_, ?_⟩
+  · intro ν hν
+    by_contra h_ne
+    exact hν (Finset.mem_insert_of_mem (Finset.mem_union.2 (.inl (h_finite.mem_toFinset.2 h_ne))))
+  · intro ν hν
+    by_contra h_ne
+    exact hν (Finset.mem_insert_of_mem (Finset.mem_union.2 (.inr (h_finite'.mem_toFinset.2 h_ne))))
 
 /-- Let `T` commute with `A` and `T'` with `A'`. If the traces of `A ^ l * T` and `A' ^ l * T'`
 agree for all `l`, then so do the traces of `T` and `T'` on the generalised eigenspaces of `A`
