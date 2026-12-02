@@ -88,7 +88,7 @@ lemma exists_root_of_coeffs_subset_range [hA : IsAbsIntegrallyClosed A] {f : A �
   -- `P` is the image of a monic `Q` of the same degree, and `f` maps a root of `Q` to one of `P`.
   obtain ⟨Q, rfl, hQ_deg, hQ⟩ :=
     lifts_and_natDegree_eq_and_monic ((lifts_iff_coeffs_subset_range P).2 h_coeffs) hP
-  obtain ⟨x, hx⟩ := hA.exists_root Q hQ (by lia)
+  obtain ⟨x, hx⟩ := hA.exists_root Q hQ (hQ_deg.symm ▸ h_deg)
   exact ⟨f x, hx.map f⟩
 
 /-- In an absolutely integrally closed ring, every element has an `n`-th root for `n ≠ 0`. -/
