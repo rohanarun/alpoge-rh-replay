@@ -161,7 +161,15 @@ lemma Gf.atPlace_eq_one_or (hg : g ∈ supportedOn n S) (hk : k ∈ trivialOn n 
 are `1`. -/
 lemma Gf.supportedOn_compl : supportedOn n S.conjClosureᶜ = trivialOn n S := by
   ext g
-  grind [mem_supportedOn, mem_trivialOn, atPlace_star_eq_one_iff, star_star]
+  rw [mem_supportedOn, mem_trivialOn]
+  constructor
+  · intro h w hw
+    exact h w (by simp [Set.conjClosure, hw]) (by simp [Set.conjClosure, hw])
+  · intro h w hw _
+    by_cases hs : w ∈ S
+    · exact h w hs
+    · have hs' : star w ∈ S := by simpa [Set.conjClosure, hs] using hw
+      exact (atPlace_star_eq_one_iff (g := g) (w := w)).mp (h _ hs')
 
 /-- An element supported on `S ∪ S̄` commutes with one that is trivial on `S`. -/
 lemma Gf.commute_supportedOn_trivialOn (hg : g ∈ supportedOn n S) (hk : k ∈ trivialOn n S) :
