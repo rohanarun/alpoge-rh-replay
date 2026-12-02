@@ -76,7 +76,11 @@ lemma simClassOf_radicalHom (T : Finset n) (Z : Matrix n n k) :
       simp [coe_radicalHom, coordProjector, mul_sub, hi, hj]
   have h_blocks : (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z)).val.submatrix e e =
       fromBlocks 1 0 (Z.submatrix Subtype.val Subtype.val) 1 := by
-    ext (⟨i, hi⟩ | ⟨i, hi⟩) (⟨j, hj⟩ | ⟨j, hj⟩) <;> simp [h_entry, e, Matrix.one_apply] <;> grind
+    ext (⟨i, hi⟩ | ⟨i, hi⟩) (⟨j, hj⟩ | ⟨j, hj⟩) <;> simp [h_entry, e, Matrix.one_apply, hi, hj]
+    · exact fun hij ↦ hj (hij ▸ hi)
+    · have hmem : i ∈ T := not_not.mp hi
+      have hne : i ≠ j := fun hij ↦ hj (hij ▸ hmem)
+      simp [hmem, hne]
   rw [← simClassOf_submatrix e, h_blocks]
   -- splitting a vector into its coordinates outside and in `T` intertwines the two endomorphisms
   refine simClassOf_eq_iff.2
