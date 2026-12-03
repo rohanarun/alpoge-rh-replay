@@ -88,9 +88,12 @@ theorem New.isUnitaryRep_rightRegularL2 :
   exact
     { continuous f := continuous_const.compMeasurePreservingLp translate.2 _ (by simp)
       invariant g := inner_map_map ⟨(rightRegularL2 g).toLinearMap, h_norm g⟩
-      conj_symm := by simp
+      conj_symm x y := by
+        simpa only [innerSL_apply_apply] using (inner_conj_symm (𝕜 := ℂ) y x)
       pos := by simp [sq]
-      growth := ⟨1, by simp [h_norm, opNorm_le_iff]⟩ }
+      growth := ⟨1, fun g ↦ by
+        simp only [pow_zero, mul_one]
+        exact (opNorm_le_iff zero_le_one).mpr fun f ↦ by rw [h_norm, one_mul]⟩ }
 
 end RegularRepL2
 
