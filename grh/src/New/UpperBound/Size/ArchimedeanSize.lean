@@ -520,8 +520,8 @@ lemma goodProjTranslate_mem_integralForms {P : Parameters} {D : Data P} {l : ℕ
       ∑ t : D.chosenGL, (Nat.card D.chosenGL * D.e₀.coeff t) •
         c • (lowerChain ϑ z).val (g * firstBlockLift ϑ (t * s)) := by
     change c • (lowerChainAtLevel ϑ (D.goodProjTranslate s z).val).val.val g = _
-    simp only [coe_lowerChainAtLevel_apply, lowerChain_goodProjTranslate_apply, smul_sum,
-      smul_comm c]
+    rw [coe_lowerChainAtLevel_apply, lowerChain_goodProjTranslate_apply, smul_sum]
+    exact Finset.sum_congr rfl fun _ _ ↦ smul_comm c _ _
   rw [h_value]
   refine weylGauge_sum_le _ zero_le_one fun t _ ↦ ?_
   have h_int : IsIntegral ℤ (Nat.card D.chosenGL * D.e₀.coeff t) :=
