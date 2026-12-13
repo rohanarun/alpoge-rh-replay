@@ -115,11 +115,16 @@ lemma norm_inv_one_add_sub_one_le (hX : ‖X‖ ≤ 2⁻¹) : ‖(1 + X)⁻¹ - 
   set V : Matrix n n ℂ := (1 + X)⁻¹ - 1
   have h_inv : (V + 1) * (1 + X) = 1 := by
     simp [V, inv_one_add_mul_one_add (hX.trans_lt two_inv_lt_one)]
-  have h_eq : V = -(X + V * X) := by linear_combination (norm := noncomm_ring) h_inv
+  have h_eq : V = -(X + V * X) := by
+    rw [add_mul, one_mul, mul_add, mul_one, add_comm 1 X, ← add_assoc,
+      add_eq_right, add_assoc, add_comm (V * X)] at h_inv
+    exact eq_neg_of_add_eq_zero_left h_inv
   have h_bound : ‖X + V * X‖ ≤ ‖X‖ + ‖V‖ * 2⁻¹ :=
     norm_add_le_of_le le_rfl (norm_mul_le_of_le le_rfl hX)
   rw [← norm_neg, ← h_eq] at h_bound
-  linarith
+  rw [← div_eq_mul_inv, ← sub_le_iff_le_add, show ‖V‖ - ‖V‖ / 2 = ‖V‖ / 2 from
+    sub_eq_iff_eq_add.mpr (add_halves _).symm] at h_bound
+  rwa [mul_comm, ← div_le_iff₀ zero_lt_two]
 
 /-- The logarithm of `1 + X`, as the integral of `(1 + s • X)⁻¹ * X` over `[0, 1]`. -/
 def logOneAdd (X : Matrix n n ℂ) : Matrix n n ℂ := ∫ s : ℝ in 0..1, (1 + s • X)⁻¹ * X
@@ -269,8 +274,12 @@ lemma det_one_add_eq_exp_trace_logOneAdd (hX : ‖X‖ ≤ 2⁻¹) :
 `(1 + s • X)⁻¹ * X` over `[0, 1]`, has norm at most `2 * ‖X‖`. -/
 lemma norm_logOneAdd_le (hX : ‖X‖ ≤ 2⁻¹) : ‖logOneAdd X‖ ≤ 2 * ‖X‖ := by
   have h_integrand (s : ℝ) (hs : s ∈ Set.uIoc (0 : ℝ) 1) : ‖(1 + s • X)⁻¹ * X‖ ≤ 2 * ‖X‖ := by
-    have h_smul : ‖s • X‖ ≤ 2⁻¹ := norm_smul_le_of_le_one s hX (by grind)
-    have h_near : ‖(1 + s • X)⁻¹ - 1‖ ≤ 1 := by linarith [norm_inv_one_add_sub_one_le h_smul]
+    have h_smul : ‖s • X‖ ≤ 2⁻¹ := norm_smul_le_of_le_one s hX
+      (by simpa using Set.uIoc_subset_uIcc hs)
+    have h_near : ‖(1 + s • X)⁻¹ - 1‖ ≤ 1 :=
+      (norm_inv_one_add_sub_one_le h_smul).trans (by
+        grw [h_smul]
+        exact (mul_inv_cancel₀ two_ne_zero).le)
     calc ‖(1 + s • X)⁻¹ * X‖ = ‖X + ((1 + s • X)⁻¹ - 1) * X‖ := by simp [sub_one_mul]
       _ ≤ 2 * ‖X‖ := by grw [norm_add_le, norm_mul_le, h_near, one_mul, two_mul]
   simpa [logOneAdd] using norm_integral_le_of_norm_le_const h_integrand
@@ -284,7 +293,8 @@ lemma norm_proj_mul_le (hP : IsStarProjection P) (hX : ‖X‖ ≤ ρ) : ‖P * 
   have h_sum : 2 * ‖P * X‖ ≤ ‖X‖ + ‖X‖ := by
     grw [← norm_smul_of_nonneg zero_le_two, h_two, norm_add_le,
       frobenius_norm_mul_of_unitary hP.two_mul_sub_one_mem_unitary.1]
-  linarith
+  rw [← two_mul] at h_sum
+  exact (le_of_mul_le_mul_left h_sum zero_lt_two).trans hX
 
 /-- The diagonal matrix whose entry at `i` is `1` if `p i` holds and `0` otherwise. It is the
 coordinate projection onto the indices satisfying `p`. -/
@@ -309,17 +319,21 @@ lemma pos_of_mem_spectrum_add_star (h_near : ‖X - 1‖ < 1) {x : ℝ}
   -- For real `x ≤ 0`, up to the factor `x - 2` the matrix `x - (X + star X)` is `1 - W` with
   -- `‖W‖ < 2 / (2 - x) ≤ 1`, hence invertible.
   by_contra! h_nonpos
-  have h_pos : 0 < 2 - x := by linarith
+  have hx2 : x < 2 := h_nonpos.trans_lt zero_lt_two
+  have h_pos := sub_pos.mpr hx2
   let W : Matrix n n ℂ := (2 - x)⁻¹ • (1 - X - star (X - 1))
   have hW : ‖W‖ < 1 := by
     rw [norm_smul_of_nonneg (inv_pos.2 h_pos).le, inv_mul_lt_one₀ h_pos]
     grw [norm_sub_le, norm_star, norm_sub_rev 1 X]
-    linarith
+    apply (add_lt_add h_near h_near).trans_le
+    rw [one_add_one_eq_two]
+    simpa using sub_le_sub_left h_nonpos (2 : ℝ)
   have h_eq : algebraMap ℝ (Matrix n n ℂ) x - (X + star X) = (x - 2) • (1 - W) := by
     simp only [W, Algebra.algebraMap_eq_smul_one, star_sub, star_one]
-    match_scalars <;> field
+    rw [smul_sub, sub_smul, two_smul, ← neg_sub 2 x, neg_smul, smul_inv_smul₀ h_pos.ne']
+    abel
   rw [spectrum.mem_iff, h_eq] at hx
-  exact hx ((isUnit_one_sub_of_norm_lt_one hW).smul (Units.mk0 (x - 2) (by linarith)))
+  exact hx ((isUnit_one_sub_of_norm_lt_one hW).smul (Units.mk0 (x - 2) (sub_ne_zero.mpr hx2.ne)))
 
 /-- A matrix `X` at Hilbert–Schmidt distance less than `1` from the identity is accretive, that is,
 `X + Xᴴ` is positive definite. -/
