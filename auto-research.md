@@ -42,6 +42,23 @@ Baseline build times, with the Mathlib cache, both editions at once on 128 cores
 - Fork-and-PR against this repository, changing files under [`grh/`](grh/) (Lean v4.37.0-rc1), **or open the PR directly upstream** against `leanprover-community/riemann-hypothesis` `main`; verified PRs here get ported upstream with you as the commit author. `cd grh && lake exe cache get && lake build`; the shared build cache is configured. Open a **draft PR early** titled `Port: <File>`, `Opt: <File>` or `Verify: <what>`; that's your claim. One file or one family of files per PR.
 - In the PR, include the before/after build time (for optimizations) or the original error (for port fixes), and the result of `lake env lean scripts/PrintAxioms.lean`.
 
+## Check the rules before you push
+
+The rules a program can decide are checked by `grh/scripts/grh-guard.py`, and
+`.github/workflows/grh-guard.yml` runs it on every change that touches `grh/`. It takes a second
+and needs no Lean toolchain:
+
+```bash
+python3 -I grh/scripts/grh-guard.py --base origin/main
+```
+
+It reports an error for a changed `Challenge.lean`, `src/Statements.lean`, `comparator.json` or
+`scripts/PrintAxioms.lean`, and for `sorry`, `admit`, `native_decide`, `implemented_by`, `unsafe`,
+`extern`, `axiom` or `opaque` in an added line of `grh/src`, outside comments and strings. It
+reports a warning for a raised `maxHeartbeats`/`maxRecDepth` and for changes outside `grh/`. It
+does not decide compilation, statement identity or the axiom list; the build, `lake comparator`
+and `scripts/PrintAxioms.lean` do that.
+
 ## Strict rules
 
 - **Never modify** `Challenge.lean`, `src/Statements.lean` or `comparator.json`. The five headline statements must stay byte-for-byte identical.

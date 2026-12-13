@@ -1,0 +1,56 @@
+name: GRH rule guard
+
+# The decidable half of the rules in `auto-research.md`, on every change that touches `grh/`.
+# It runs in a second and needs no Lean toolchain, so it also runs after a push to `main`: merges
+# into `main` are made by automation that does not wait for checks, and a red run here is what
+# makes a bad merge visible. Compilation, the statement comparison and the axiom list are not
+# checked here; the build, `lake comparator` and `grh/scripts/PrintAxioms.lean` decide those.
+
+on:
+  pull_request:
+    paths:
+      - 'grh/**'
+      - '.github/workflows/grh-guard.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'grh/**'
+      - '.github/workflows/grh-guard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grh-guard-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the change against the frozen rules
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I grh/scripts/grh-guard.py --base "$BASE" --head HEAD
+
+      - name: Check the merged change
+        if: github.event_name == 'push'
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          case "$BASE" in
+            *[!0]*) python3 -I grh/scripts/grh-guard.py --base "$BASE" --head HEAD ;;
+            *) echo "no previous revision to compare with" ;;
+          esac
+
+      - name: Check every file of grh/src
+        if: github.event_name != 'pull_request'
+        run: python3 -I grh/scripts/grh-guard.py --tree
