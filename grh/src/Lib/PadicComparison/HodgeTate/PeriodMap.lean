@@ -64,6 +64,8 @@ namespace New.Variety
 open CategoryTheory TensorProduct Function AlgebraicGeometry Functor AlgebraTensorModule Period
   Comparison PadicTest ModuleCat.Algebra Module
 
+section PublicDefs
+
 variable {p : ℕ} [ThePrime p] {R : CommRingCat} [Algebra R OC] [Algebra R Ω]
   {e : Ω →+* PadicAlgCl p} (he : ∀ r : R, e (algebraMap R Ω r) = (algebraMap R OC r : ℂ_[p]))
   {S : Type} [CommRing S] [Algebra Ainf S]
@@ -80,7 +82,9 @@ noncomputable def toTwistAlg (g : Γ) :
     algFunctor ⋙ restrictAlg R OC ⟶ PadicTest.twist (j g) ⋙ algFunctor ⋙ restrictAlg R OC where
   -- `g` fixes the image of `R` in `Ω`, so `j g` fixes its image in `OC`.
   app c := CommAlg.homOfRingHom (RingHom.id ((algFunctor ⋙ restrictAlg R OC).obj c)) fun z ↦
-    congrArg c.structureMap (Subtype.ext (by simp [← he, hj]))
+    congrArg c.structureMap (Subtype.ext (by
+      simp only [← he, MulSemiringAction.toRingHom_apply, OC.coe_smul,
+        UniformSpace.Completion.algEquiv_smul_coe, hj, smul_algebraMap]))
 
 /-- A point of `Y` in a test is a point of `Y` in the twist of the test by `j g`. -/
 noncomputable def toTwistPoints (g : Γ) (Y : Over (Spec R)) :
@@ -131,13 +135,29 @@ structure IsPadicPeriodMap
 
 end
 
-omit [Algebra ℚ_[p] K] [IsScalarTower ℤ_[p] ℚ_[p] K] in
+end PublicDefs
+
+section PeriodMapAux
+
+variable {p : ℕ} [ThePrime p] {R : CommRingCat} [Algebra R OC] [Algebra R Ω]
+  {S : Type} [CommRing S] [Algebra Ainf S]
+  (K : Type) [CommRing K] [Algebra ℚ_[p] K] [Algebra ℤ_[p] K]
+  [IsScalarTower ℤ_[p] ℚ_[p] K] {Ψ : PadicTest ⥤ ModuleCat K} (n : ℕ)
+
+/-- The cohomological comparison `w ↦ γ (b ⊗ w)` attached to `γ` and `b : K`. -/
+private noncomputable abbrev periodCmp
+    (γ : genericTest ⋙ asModules (wittLocConst p) ⋙ tensorWith K K ⟶ Ψ) (b : K) :
+    Comparison ellAdicCoeff (moduleCoeff Ψ) :=
+  ⟨genericTest, whiskerLeft genericTest (tensorWith.mk K b _) ≫ coeffMap γ⟩
+
+omit [Algebra R OC] [Algebra R Ω] [Algebra ℚ_[p] K] [IsScalarTower ℤ_[p] ℚ_[p] K] in
 /-- Let `γ` send `a ⊗ x` to `θ (a ⊗ 1 ⊗ w)`, where `w` is the Witt vector over the tilt obtained
 from `x`, and let `β` act as `σ` on the elements `θ (a ⊗ 1 ⊗ w)` with `w` fixed by Frobenius
 (`ActsAsOnFrobeniusFixed`). Then the comparison `x ↦ γ (σ a ⊗ x)` is the comparison
 `x ↦ γ (a ⊗ x)` followed by `β`, since Witt vectors of locally constant `𝔽_p`-valued functions are
 fixed by Frobenius. -/
-private lemma coeffHom_eq_coeffHom_trans_of_actsAsOnFrobeniusFixed
+private lemma coeffHom_eq_coeffHom_trans_of_actsAsOnFrobeniusFixed [Algebra S K]
+    (θ : asModules (tilt ⋙ periodAlg S) ⋙ tensorWith K K ≅ Ψ)
     (γ : genericTest ⋙ asModules (wittLocConst p) ⋙ tensorWith K K ⟶ Ψ)
     (hγ : ∀ (c : PadicTest) (a : K) (x : (wittLocConst p).obj (genericTest.obj c)),
       γ.app c (a ⊗ₜ x) =
@@ -145,11 +165,8 @@ private lemma coeffHom_eq_coeffHom_trans_of_actsAsOnFrobeniusFixed
           (WittVector.map (locConstToTilt.app c).hom.toRingHom x)))
     {g : Gp p} {σ : K →ₗ[ℤ_[p]] K} {β : PadicTest.twist g ⋙ moduleCoeff Ψ ⟶ moduleCoeff Ψ}
     (hβ : ActsAsOnFrobeniusFixed θ g β σ) (a : K) :
-    -- `cmp b` is the comparison `x ↦ γ (b ⊗ x)`
-    let cmp (b : K) : Comparison ellAdicCoeff (moduleCoeff Ψ) :=
-      ⟨genericTest, whiskerLeft genericTest (tensorWith.mk K b _) ≫ coeffMap γ⟩
-    (cmp (σ a)).coeffHom = ((cmp a).trans (Comparison.of (PadicTest.twist g) β)).coeffHom := by
-  intro cmp
+    (periodCmp K γ (σ a)).coeffHom =
+      ((periodCmp K γ a).trans (Comparison.of (PadicTest.twist g) β)).coeffHom := by
   ext c ⟨w⟩
   let w' : WittVector p c.TiltRing := WittVector.map (locConstToTilt.app c).hom.toRingHom w
   have h_frob (i : ℕ) : w'.coeff i ^ p = w'.coeff i :=
@@ -157,12 +174,131 @@ private lemma coeffHom_eq_coeffHom_trans_of_actsAsOnFrobeniusFixed
   have h_acts : β.app c ⟨periodTmul θ ((PadicTest.twist g).obj c) a w'⟩ =
       ⟨periodTmul θ c (σ a) w'⟩ := hβ c a w' h_frob
   -- both sides are `θ (σ a ⊗ 1 ⊗ w')`: the left one by `hγ`, the right one by `hγ` and `hβ`
-  have h_lhs : (cmp (σ a)).coeffHom.app c ⟨w⟩ = ⟨periodTmul θ c (σ a) w'⟩ :=
+  have h_lhs : (periodCmp K γ (σ a)).coeffHom.app c ⟨w⟩ = ⟨periodTmul θ c (σ a) w'⟩ :=
     congrArg ULift.up (hγ c (σ a) w)
-  have h_rhs : ((cmp a).trans (Comparison.of (PadicTest.twist g) β)).coeffHom.app c ⟨w⟩ =
+  have h_rhs : ((periodCmp K γ a).trans (Comparison.of (PadicTest.twist g) β)).coeffHom.app c ⟨w⟩ =
       β.app c ⟨periodTmul θ ((PadicTest.twist g).obj c) a w'⟩ :=
     congrArg (β.app c) (congrArg ULift.up (hγ (PadicTest.twist g c) a w))
   exact h_lhs.trans (h_rhs.trans h_acts).symm
+
+omit [Algebra R OC] in
+/-- Identification `K ⊗_{ℤ_p} (ℚ_p ⊗_{ℤ_p} H^n(Y_Ω, ℤ_p)) ≃ₗ[K] K ⊗_{ℤ_p} H^n(Y_Ω, ℤ_p)`. -/
+private noncomputable def periodEquiv (Y : Over (Spec R)) :=
+  equivOfCompatibleSMul ℚ_[p] ℤ_[p] K K (ellAdicCohom R Ω n ⟨Y⟩) ≪≫ₗ cancelBaseChange ..
+
+/-- Passage from `R`-points of `Y` in `p`-adic tests to `Ω`-points on generic fibres. -/
+@[irreducible] private noncomputable def periodPointsMap [Algebra Ω ℂ_[p]]
+    (he' : ∀ r : R, algebraMap Ω ℂ_[p] (algebraMap R Ω r) = algebraMap R OC r)
+    (Y : Over (Spec R)) :
+    freeAb (testPoints Y) ⟶ genericTest ⋙ freeAb (testIncl ⋙ geomPoints R Ω Y) :=
+  freeAbMap (toGenericPoints Ω he' Y ≫ whiskerLeft _ (whiskerLeft _ (algToBaseChange Ω Y)))
+
+/-- The `K`-linear period map `K ⊗ V^n(Y) → H^n(ℤ[Y(B)], Ψ)` attached to `γ`. -/
+@[irreducible] private noncomputable def periodLinearMap [Algebra Ω ℂ_[p]]
+    (he' : ∀ r : R, algebraMap Ω ℂ_[p] (algebraMap R Ω r) = algebraMap R OC r)
+    (γ : genericTest ⋙ asModules (wittLocConst p) ⋙ tensorWith K K ⟶ Ψ)
+    (Y : Over (Spec R)) :
+    K ⊗[ℤ_[p]] (ellAdicCohom R Ω n).obj ⟨Y⟩ →ₗ[K]
+      H (freeAb.obj (testPoints.obj Y)) (moduleCoeff Ψ) n :=
+  pullₗ γ (periodPointsMap he' Y) n ∘ₗ
+    baseChangeMap K K (freeAb.obj (testIncl ⋙ (geomPoints R Ω).obj Y))
+      (asModules (wittLocConst p)) n ∘ₗ (periodEquiv K n Y).toLinearMap
+
+/-- On a pure tensor `a ⊗ x`, `periodLinearMap` pulls `x` back along `periodCmp K γ a`. -/
+private lemma periodLinearMap_tmul [Algebra Ω ℂ_[p]]
+    (he' : ∀ r : R, algebraMap Ω ℂ_[p] (algebraMap R Ω r) = algebraMap R OC r)
+    (γ : genericTest ⋙ asModules (wittLocConst p) ⋙ tensorWith K K ⟶ Ψ)
+    (Y : Over (Spec R)) (a : K)
+    (x : H (freeAb (testIncl ⋙ geomPoints R Ω Y)) ellAdicCoeff n) :
+    periodLinearMap K n he' γ Y ((periodEquiv K n Y).symm (a ⊗ₜ x)) =
+      (periodCmp K γ a).pull (periodPointsMap he' Y) n x := by
+  unfold periodLinearMap
+  simp only [LinearMap.comp_apply, LinearEquiv.coe_coe, LinearEquiv.apply_symm_apply]
+  exact (pull_push ⟨_, _⟩ (h := rfl) ..).trans (Abelian.Ext.comp_mk₀_id _)
+
+/-- Naturality of `periodPointsMap` in `f : W ⟶ Y`. -/
+private lemma periodPointsMap_natural [Algebra Ω ℂ_[p]]
+    (he' : ∀ r : R, algebraMap Ω ℂ_[p] (algebraMap R Ω r) = algebraMap R OC r)
+    {W Y : Over (Spec R)} (f : W ⟶ Y) :
+    freeAb.map (testPoints.map f) ≫ periodPointsMap he' Y =
+      periodPointsMap he' W ≫
+        whiskerLeft genericTest (freeAb.map (whiskerLeft testIncl ((geomPoints R Ω).map f))) := by
+  unfold periodPointsMap
+  exact freeAb.hom_ext fun _ _ ↦
+    congrArg FreeAddCommGroup.of (baseChangeOf.ext rfl fun _ ↦ rfl)
+
+/-- Naturality of `periodLinearMap` in `f : W ⟶ Y`. -/
+private lemma periodLinearMap_natural [Algebra Ω ℂ_[p]]
+    (he' : ∀ r : R, algebraMap Ω ℂ_[p] (algebraMap R Ω r) = algebraMap R OC r)
+    (γ : genericTest ⋙ asModules (wittLocConst p) ⋙ tensorWith K K ⟶ Ψ)
+    (W Y : Over (Spec R)) (f : W ⟶ Y) (x : K ⊗[ℤ_[p]] (ellAdicCohom R Ω n).obj ⟨Y⟩) :
+    periodLinearMap K n he' γ W
+        ((((ellAdicCohom R Ω n).map f.op).hom.restrictScalars ℤ_[p]).baseChange K x) =
+      H.map (moduleCoeff Ψ) (freeAb.map (testPoints.map f)) n (periodLinearMap K n he' γ Y x) := by
+  obtain ⟨x, rfl⟩ := (periodEquiv K n Y).symm.surjective x
+  induction x with
+  | add x y hx hy =>
+    rw [LinearEquiv.map_add, LinearMap.map_add, LinearMap.map_add, hx, hy, LinearMap.map_add,
+      AddMonoidHom.map_add]
+  | tmul a x =>
+    rw [periodLinearMap_tmul]
+    exact (periodLinearMap_tmul K n he' γ W a (x.map _ _ n)).trans
+      (map_pull_eq_pull_map (periodPointsMap_natural he' f) n x).symm
+
+/-- Galois equivariance of `periodLinearMap`. -/
+private lemma periodLinearMap_equivariant [Algebra S K]
+    (θ : asModules (tilt ⋙ periodAlg S) ⋙ tensorWith K K ≅ Ψ)
+    {e : Ω →+* PadicAlgCl p} (he : ∀ r : R, e (algebraMap R Ω r) = (algebraMap R OC r : ℂ_[p]))
+    {Γ : Type*} [Group Γ] [MulSemiringAction Γ Ω] [SMulCommClass Γ R Ω]
+    {j : Γ → Gp p} (hj : ∀ (g : Γ) (x : Ω), j g (e x) = e (g • x))
+    (γ : genericTest ⋙ asModules (wittLocConst p) ⋙ tensorWith K K ⟶ Ψ)
+    (hγ : ∀ (c : PadicTest) (a : K) (x : (wittLocConst p).obj (genericTest.obj c)),
+      γ.app c (a ⊗ₜ x) =
+        θ.hom.app c (a ⊗ₜ wittToPeriodAlg S (tilt.obj c)
+          (WittVector.map (locConstToTilt.app c).hom.toRingHom x)))
+    (Y : Over (Spec R)) (g : Γ) (σ : K →ₗ[ℤ_[p]] K)
+    (β : PadicTest.twist (j g) ⋙ moduleCoeff Ψ ⟶ moduleCoeff Ψ)
+    (hβ : ActsAsOnFrobeniusFixed θ (j g) β σ) (x : K ⊗[ℤ_[p]] (ellAdicCohom R Ω n).obj ⟨Y⟩) :
+    let _ : Algebra Ω ℂ_[p] := ((algebraMap (PadicAlgCl p) ℂ_[p]).comp e).toAlgebra
+    periodLinearMap K n he γ Y (TensorProduct.map σ
+        ((ellAdicCohom.galoisAction R Ω Γ Y n g).restrictScalars ℤ_[p]) x) =
+      (Comparison.of (PadicTest.twist (j g)) β).pull (freeAbMap (toTwistPoints he hj g Y)) n
+        (periodLinearMap K n he γ Y x) := by
+  intro _
+  obtain ⟨x, rfl⟩ := (periodEquiv K n Y).symm.surjective x
+  induction x with
+  | add x y hx hy =>
+    rw [LinearEquiv.map_add, LinearMap.map_add, LinearMap.map_add, hx, hy, LinearMap.map_add,
+      AddMonoidHom.map_add]
+  | tmul a x =>
+    refine (periodLinearMap_tmul K n he γ Y (σ a) (x.map _ _ n)).trans
+      (.trans ?_ ((pull_trans x).symm.trans
+        (congrArg ((Comparison.of (PadicTest.twist (j g)) β).pull
+          (freeAbMap (toTwistPoints he hj g Y)) n)
+          (periodLinearMap_tmul K n he γ Y a x).symm)))
+    refine (congrArg (fun φ ↦ Comparison.pull ⟨_, φ⟩ _ n _)
+      (coeffHom_eq_coeffHom_trans_of_actsAsOnFrobeniusFixed K θ γ hγ hβ a)).trans ?_
+    refine (map_pull_eq_pull_map (a' := 𝟙 _) ((Category.id_comp _).trans (.symm ?_)) n
+      x).symm.trans (H.map_id ..)
+    unfold periodPointsMap
+    refine freeAb.hom_ext fun c y ↦
+      congrArg FreeAddCommGroup.of (baseChangeOf.ext (congrArg ULift.up ?_) fun z ↦ ?_)
+    · exact Spec.map_comp_assoc (𝟙 _) (CommRingCat.ofHom (algebraMap c.ProdRing c.GenericRing)) _
+    · exact .symm ((c.genericStructureMap_twist (j g) _).trans (congrArg c.genericStructureMap
+        ((UniformSpace.Completion.algEquiv_smul_coe ..).trans (congrArg _ (hj ..)))))
+
+end PeriodMapAux
+
+section ExistsPeriodMap
+
+variable {p : ℕ} [ThePrime p] {R : CommRingCat} [Algebra R OC] [Algebra R Ω]
+  {e : Ω →+* PadicAlgCl p} (he : ∀ r : R, e (algebraMap R Ω r) = (algebraMap R OC r : ℂ_[p]))
+  {S : Type} [CommRing S] [Algebra Ainf S]
+  (K : Type) [CommRing K] [Algebra S K] [Algebra ℚ_[p] K] [Algebra ℤ_[p] K]
+  [IsScalarTower ℤ_[p] ℚ_[p] K] {Ψ : PadicTest ⥤ ModuleCat K}
+  (θ : asModules (tilt ⋙ periodAlg S) ⋙ tensorWith K K ≅ Ψ) (n : ℕ)
+  {Γ : Type*} [Group Γ] [MulSemiringAction Γ Ω] [SMulCommClass Γ R Ω]
+  {j : Γ → Gp p} (hj : ∀ (g : Γ) (x : Ω), j g (e x) = e (g • x))
 
 /-- Let `(S, K)` be a period ring pair (`New.Variety.IsPeriodRingPair`: `S` is a `p`-torsion-free,
 `p`-adically complete `A_inf`-algebra in which `p` divides `ξ`, and `τ` is a unit in `K`), with `K`
@@ -176,78 +312,20 @@ lemma exists_period_map [Algebra ℤ_[p] S] [IsScalarTower ℤ_[p] Ainf S] [IsSc
     [Flat S K] (hS : IsPeriodRingPair p S K) :
     ∃ J : ∀ Y : Over (Spec R), K ⊗[ℤ_[p]] (ellAdicCohom R Ω n).obj ⟨Y⟩ →ₗ[K]
       H (freeAb.obj (testPoints.obj Y)) (moduleCoeff Ψ) n, IsPadicPeriodMap he θ hj J := by
-  -- `J` is the composite of `K ⊗ V^n(Y) = K ⊗ H^n(Y_Ω, ℤ_p)`, the map `baseChangeMap` that moves
-  -- `K` into the coefficients, and the pull-back along the primitive comparison `γ`.
-  let E (Y : Over (Spec R)) :=
-    equivOfCompatibleSMul ℚ_[p] ℤ_[p] K K (ellAdicCohom R Ω n ⟨Y⟩) ≪≫ₗ cancelBaseChange ..
-  -- `γ : K ⊗ W(LC(Spec c[1/p], 𝔽_p)) → Ψ c` sends `a ⊗ w` to `θ (a ⊗ 1 ⊗ w)` (`hγ`); it is
-  -- bijective on cohomology as soon as `primitiveMap` is modulo `p`, given flat base change
-  -- and finiteness (`hγ_bij`).
   obtain ⟨γ, hγ, hγ_bij⟩ := exists_primitive_period_comparison K θ hS
-  algebraize [(algebraMap _ ℂ_[p]).comp e]
-  let α (Y : Over (Spec R)) :
-      freeAb (testPoints Y) ⟶ genericTest ⋙ freeAb (testIncl ⋙ geomPoints R Ω Y) :=
-    freeAbMap (toGenericPoints Ω he Y ≫ whiskerLeft _ (whiskerLeft _ (algToBaseChange Ω Y)))
-  let J (Y : Over (Spec R)) : K ⊗[ℤ_[p]] (ellAdicCohom R Ω n).obj ⟨Y⟩ →ₗ[K]
-      H (freeAb.obj (testPoints.obj Y)) (moduleCoeff Ψ) n :=
-    pullₗ γ (α Y) n ∘ₗ
-      baseChangeMap K K (freeAb.obj (testIncl ⋙ (geomPoints R Ω).obj Y))
-        (asModules (wittLocConst p)) n ∘ₗ (E Y).toLinearMap
-  -- On `a ⊗ x` the map `J` is the pull-back of `x` along the comparison `w ↦ γ (a ⊗ w)`.
-  let cmp (a : K) : Comparison ellAdicCoeff (moduleCoeff Ψ) :=
-    ⟨genericTest, whiskerLeft _ (tensorWith.mk K a _) ≫ coeffMap γ⟩
-  have J_tmul (Y : Over (Spec R)) (a : K)
-      (x : H (freeAb (testIncl ⋙ geomPoints R Ω Y)) ellAdicCoeff n) :
-      J Y ((E Y).symm (a ⊗ₜ x)) = (cmp a).pull (α Y) n x := by
-    -- `baseChangeMap` sends `a ⊗ x` to the push-forward of `x` along `w ↦ a ⊗ w`; pulling back
-    -- along `γ` after that push-forward is pulling back along the composite `cmp a`.
-    simp only [J, LinearMap.comp_apply, LinearEquiv.coe_coe, LinearEquiv.apply_symm_apply]
-    exact (pull_push ⟨_, _⟩ (h := rfl) ..).trans (Abelian.Ext.comp_mk₀_id _)
-  refine ⟨J, fun W Y f x ↦ ?_, fun Y g σ β hβ x ↦ ?_, fun Y _ _ ↦ ?_⟩
-  · -- Naturality in `Y`, checked on pure tensors.
-    obtain ⟨x, rfl⟩ := (E Y).symm.surjective x
-    induction x with
-    | add x y hx hy =>
-      rw [LinearEquiv.map_add, LinearMap.map_add, LinearMap.map_add, hx, hy, LinearMap.map_add,
-        AddMonoidHom.map_add]
-    | tmul a x =>
-      rw [J_tmul]
-      refine (J_tmul W a (x.map _ _ n)).trans (map_pull_eq_pull_map ?_ n x).symm
-      exact freeAb.hom_ext fun _ _ ↦ by rfl
-  · -- Equivariance, checked on pure tensors.
-    obtain ⟨x, rfl⟩ := (E Y).symm.surjective x
-    induction x with
-    | add x y hx hy =>
-      rw [LinearEquiv.map_add, LinearMap.map_add, LinearMap.map_add, hx, hy, LinearMap.map_add,
-        AddMonoidHom.map_add]
-    | tmul a x =>
-      refine (J_tmul Y (σ a) (x.map _ _ n)).trans ?_
-      rw [J_tmul, pull_trans]
-      -- Two steps. The two pull-backs are along the same comparison by `hβ`: Witt vectors of
-      -- locally constant `𝔽_p`-valued functions are fixed by Frobenius.
-      refine (congrArg (fun φ ↦ Comparison.pull ⟨_, φ⟩ _ n _)
-        (coeffHom_eq_coeffHom_trans_of_actsAsOnFrobeniusFixed K θ γ hγ hβ a)).trans ?_
-      -- And they are along the same map of points, as `e` is equivariant.
-      refine (map_pull_eq_pull_map (a' := 𝟙 _) ((Category.id_comp _).trans (.symm ?_)) n
-        x).symm.trans (H.map_id ..)
-      refine freeAb.hom_ext fun c y ↦
-        congrArg FreeAddCommGroup.of (baseChangeOf.ext (congrArg ULift.up ?_) fun z ↦ ?_)
-      · apply Spec.map_comp_assoc (𝟙 _) (CommRingCat.ofHom (algebraMap c.ProdRing c.GenericRing))
-      · -- `genericStructureMap_twist` matches the structure map of the twisted test only up to
-        -- instances
-        exact .symm ((c.genericStructureMap_twist (j g) _).trans (congrArg c.genericStructureMap
-          ((UniformSpace.Completion.algEquiv_smul_coe ..).trans (congrArg _ (hj ..)))))
-  · -- For `Y` proper and charted each of the three factors is bijective: `E Y` as a linear
-    -- equivalence, `baseChangeMap` by flat base change, the pull-back by
-    -- `finite_and_primitive_comparison`. The acyclicity hypothesis of the latter is almost descent,
-    -- which applies since `p ∣ ξ` in `S`.
-    obtain ⟨h_geo, -, h_prim⟩ :=
-      finite_and_primitive_comparison Ω (isAcyclicOnPerfect_almostCoeff hS.pFlat_smul_eq_zero) Y
-    have h_pts : HasFlatBaseChange (freeAb (testPoints Y)) := by
-      apply (isAffinelyCovered_algPointsOf (ι := algFunctor) (fun c ↦ c.isTest.isComparableRing)
-        Y).hasFlatBaseChange
-    exact (hγ_bij h_geo h_pts finite_padic_cohomology (h_prim he) n).comp
-      ((h_geo ..).comp (E Y).bijective)
+  algebraize [(algebraMap (PadicAlgCl p) ℂ_[p]).comp e]
+  refine ⟨periodLinearMap K n he γ, periodLinearMap_natural K n he γ,
+    periodLinearMap_equivariant K n θ he hj γ hγ, fun Y _ _ ↦ ?_⟩
+  obtain ⟨h_geo, -, h_prim⟩ :=
+    finite_and_primitive_comparison Ω (isAcyclicOnPerfect_almostCoeff hS.pFlat_smul_eq_zero) Y
+  have h_pts : HasFlatBaseChange (freeAb (testPoints Y)) :=
+    (isAffinelyCovered_algPointsOf (ι := algFunctor) (fun c ↦ c.isTest.isComparableRing)
+      Y).hasFlatBaseChange
+  unfold periodLinearMap periodPointsMap
+  exact (hγ_bij h_geo h_pts finite_padic_cohomology (h_prim he) n).comp
+    ((h_geo ..).comp (periodEquiv K n Y).bijective)
+
+end ExistsPeriodMap
 
 end New.Variety
 
@@ -258,6 +336,41 @@ section HodgeTateVectors
 open CategoryTheory AlgebraicGeometry New Period IsScalarTower Variety PadicTest freeAb H
   PairRestrictBijective ModuleCat.Algebra
 open scoped TensorProduct
+
+/-- Under Fontaine's identification `θ` of the period algebra with `c[1/p]`, `twistGenericCoeff g`
+acts on Frobenius-fixed Witt vectors as the Galois action of `g` on `ℂ_[p]`. -/
+private lemma hodgeTate_actsAs_generic {p : ℕ} [ThePrime p] [Algebra ℤ_[p] OC]
+    {θ : asModules (tilt ⋙ periodAlg OC) ⋙ tensorWith ℂ_[p] ℂ_[p] ≅ asModules genericAlg}
+    (hθ : ∀ (c : PadicTest) (a : ℂ_[p]) (w : (wittFunctor (WittVector p OFlat)).obj (tilt.obj c)),
+      θ.hom c (a ⊗ₜ AdicCompletion.of _ _ (1 ⊗ₜ w)) =
+        c.genericStructureMap a * algebraMap c.ProdRing c.GenericRing
+          (WittVector.fontaineTheta c.ProdRing p w))
+    (g : Gp p) :
+    ActsAsOnFrobeniusFixed θ g (twistGenericCoeff g)
+      ((MulSemiringAction.toAlgAut (Gp p) ℤ_[p] ℂ_[p] g).toLinearMap) :=
+  fun c a w _ ↦
+    (congrArg (fun t ↦ (twistGenericCoeff g).app c ⟨t⟩)
+      ((hθ ((PadicTest.twist g).obj c) a w).trans
+        (congrArg (· * _) (c.genericStructureMap_twist g a)))).trans
+          (congrArg ULift.up (hθ c _ w).symm)
+
+/-- Functoriality of cohomology pull-back along a commuting square of `toGenericPoints` maps. -/
+private lemma hodgeTate_natural_aux {p : ℕ} {R : CommRingCat} {E k : Type} [Field k] [Field E]
+    [EmbeddedInQpBar p k] [Algebra R OC] [Algebra R E] [Algebra E k]
+    {W Y : Over (Spec R)} (u : W ⟶ Y) (n : ℕ)
+    (τW : freeAb.obj (testPoints.obj W) ⟶
+      genericOver ⋙ restrictAlg E k ⋙ freeAb (algPointsOf E R W))
+    (τY : freeAb.obj (testPoints.obj Y) ⟶
+      genericOver ⋙ restrictAlg E k ⋙ freeAb (algPointsOf E R Y))
+    (hτ : freeAb.map (testPoints.map u) ≫ τY =
+      τW ≫ Functor.whiskerLeft genericOver
+        (Functor.whiskerLeft (restrictAlg E k) (freeAb.map ((algPoints E R).map u))))
+    (ξ : H (genericOver ⋙ restrictAlg E k ⋙ freeAb (algPointsOf E R Y)) genericCoeff n) :
+    H.map genericCoeff (freeAb.map (testPoints.map u)) n (H.map genericCoeff τY n ξ) =
+      H.map genericCoeff τW n
+        (H.map genericCoeff (Functor.whiskerLeft genericOver
+          (Functor.whiskerLeft (restrictAlg E k) (freeAb.map ((algPoints E R).map u)))) n ξ) :=
+  (map_comp _ τY ξ).symm.trans ((congrArg (H.map genericCoeff · n ξ) hτ).trans (map_comp τW _ ξ))
 
 /-- Let `Y`, `W` be proper over `R`, with `Y` smooth of relative dimension `d` and charted over `Ω`.
 Let `E` be a field between `R` and `Ω` that is mapped to `k ⊆ ℚ̄_p`, and `A` a subring of `Ω`
@@ -288,94 +401,66 @@ lemma New.Variety.exists_hasHodgeTateWeight {p h : ℕ} {R : CommRingCat} {E k :
       ∀ u : W ⟶ Y, hodgeTateMap h (x.map (freeAb.map ((algPoints E R).map u))).baseChange =
         Θ ((((ellAdicCohom R Ω (q + h)).map u.op).hom.restrictScalars ℤ_[p]).baseChange ℂ_[p]
           v) := by
-  -- `hodgeTateMap h x` comes from a class `ξ` on `p`-adic tests. The period map `J` and the passage
-  -- `B` to integral points have the same target, and `J Y` is bijective; `v` is defined by
-  -- `J Y v = B Y ξ`.
   obtain ⟨e, ⟨rfl, hj⟩, _⟩ := I
-  -- `θ` identifies the period algebra of a test `c` with `c[1/p]`, through Fontaine's map.
   obtain ⟨θ, hθ⟩ := exists_periodAlg_iso_genericAlg
-  -- As `R` maps into the place `A`, the embedding `e` carries it into `OC`.
   algebraize [theta.comp (algebraMap ℤ_[p] _), (algebraMap E k).comp (algebraMap R E),
     (.codRestrict (.comp (algebraMap ..) (e.comp _)) _ (by simpa) : R →+* OC)]
   have := IsScalarTower.of_algebraMap_eq (R := ℤ_[p]) (S := OC) (A := ℂ_[p]) fun z ↦
     ((OC.toPadicIntAlgHom _).commutes z).symm
-  -- `J Z'` maps `ℂ_p ⊗ V^(q+h)(Z')` to `H^(q+h)` of the points of `Z'` in tests `c`, with
-  -- coefficients `c[1/p]`; it is natural in `Z'`, Galois equivariant, and bijective for `Z'`
-  -- proper and charted.
   obtain ⟨J, J_nat, J_twist, J_bij⟩ :=
     exists_period_map (R := R) (fun _ ↦ rfl) _ θ (q + h) hj isPeriodRingPair_OC
   have h_compat (r : R) : algebraMap k ℂ_[p] (algebraMap R k r) = algebraMap R OC r := by
     have h_e : algebraMap k (PadicAlgCl p) (algebraMap E k (algebraMap R E r)) =
         e (algebraMap R Ω r) := by
       rw [he_compat, ← algebraMap_apply R E Ω r]
-      -- `I.e` is `e`: the instance `I` was taken apart above
       rfl
     exact congrArg (algebraMap (PadicAlgCl p) ℂ_[p]) h_e
-  -- By the valuative criterion, points over `c[1/p]` of a proper scheme extend uniquely to `c`.
-  let B {n : ℕ} (Z' : Over (Spec R)) [IsProper Z'.hom] :
-      H (genericOver ⋙ restrictAlg E k ⋙ freeAb (algPointsOf E R Z')) genericCoeff n ≃ₗ[k] _ :=
+  let B (Z' : Over (Spec R)) [IsProper Z'.hom] :
+      H (genericOver ⋙ restrictAlg E k ⋙ freeAb (algPointsOf E R Z')) genericCoeff (q + h) ≃ₗ[k] _ :=
     .ofBijective (mapₗ ..)
       (IsCohomEquiv.of_bijective (p := toGenericPoints k h_compat Z')
-        (fun c ↦ c.bijective_generic_points) n)
-  -- `J` is `ℂ_[p]`-linear, hence semilinear along the section `ε` of `k → PadicAlgCl p`.
+        (fun c ↦ c.bijective_generic_points) (q + h))
   have J_semi (Z' : Over (Spec R)) (z : PadicAlgCl p)
       (y : ℂ_[p] ⊗[ℤ_[p]] (ellAdicCohom R Ω (q + h)).obj ⟨Z'⟩) : J Z' (z • y) = ε z • J Z' y := by
-    -- `ε z` acts on the target through its image in `ℂ_[p]`, which is the image of `z`
     have h_scalar : algebraMap k ℂ_[p] (ε z) = algebraMap (PadicAlgCl p) ℂ_[p] z :=
       congrArg (algebraMap (PadicAlgCl p) ℂ_[p]) (hε_section z)
     change J Z' (z • y) = algebraMap k ℂ_[p] (ε z) • J Z' y
     rw [h_scalar, ← (J Z').map_smul, _root_.algebraMap_smul]
-  -- `Y` is smooth, so covered by étale charts.
-  have h_den : PairRestrictBijective (restrictAlg E k ⋙ freeAb (algPointsOf E R Y)) := by
-    apply (hasAtlas_algPointsOf d).isChartCovered.pairRestrictBijective
+  have h_den : PairRestrictBijective (restrictAlg E k ⋙ freeAb (algPointsOf E R Y)) :=
+    (hasAtlas_algPointsOf d).isChartCovered.pairRestrictBijective
   obtain ⟨ξ, hξ⟩ : ∃ ξ : H (genericOver ⋙ restrictAlg E k ⋙ freeAb (algPointsOf E R Y))
       genericCoeff (q + h), hodgeTateMap h x.baseChange = restrictToPairs (n := q + h) ξ :=
     h_den.exists_hodgeTateMap_eq h _
   obtain ⟨v, hv⟩ := (J_bij Y).surjective (B Y ξ)
-  -- `Θ` is `J W` followed by the inverse of `B W` and by `restrictToPairs`.
-  refine ⟨v, restrictToPairs ∘ₛₗ (B W).symm.comp ⟨_, J_semi W⟩, fun g ↦ (J_bij Y).injective ?_,
-    fun u ↦ ?_⟩
-  · -- `J` turns the action of `g` into the pull-back along the twist of tests by `toGp g`. That
-    -- pull-back commutes with `B` and multiplies `ξ` by the `h`-th power of the cyclotomic
-    -- character of `(toGp g)⁻¹` (`hodgeTateMap_galois_twist`, `restrictToPairs` being injective).
-    have h_fix (z : E) : toGp g (algebraMap k _ (algebraMap E k z)) =
-        algebraMap k _ (algebraMap E k z) := by simp [he_compat, hj]
+  let τ (Z' : Over (Spec R)) : freeAb.obj (testPoints.obj Z') ⟶
+      genericOver ⋙ restrictAlg E k ⋙ freeAb (algPointsOf E R Z') :=
+    freeAb.map (toGenericPoints k h_compat Z')
+  refine ⟨v, restrictToPairs ∘ₛₗ (B W).symm.comp ⟨(J W).toAddHom, J_semi W⟩,
+    fun g ↦ (J_bij Y).injective ?_, fun u ↦ ?_⟩
+  · have h_fix (z : E) : toGp g (algebraMap k _ (algebraMap E k z)) =
+        algebraMap k _ (algebraMap E k z) := by simp only [he_compat, hj, smul_algebraMap]
     calc
       _ = (Comparison.of _ (twistGenericCoeff (toGp g))).pull
-          (freeAbMap (toTwistPoints (fun _ ↦ rfl) hj g Y)) (q + h) (J Y v) := by
-        refine J_twist Y g _ (twistGenericCoeff _) (fun c a w _ ↦ ?_) v
-        -- `hθ` and `genericStructureMap_twist` match the twisted test only up to instances
-        exact (congrArg (fun t ↦ (twistGenericCoeff (toGp g)).app c ⟨t⟩)
-          ((hθ ((PadicTest.twist (toGp g)).obj c) a w).trans
-            (congrArg (· * _) (c.genericStructureMap_twist (toGp g) a)))).trans
-              (congrArg ULift.up (hθ c _ w).symm)
+          (freeAbMap (toTwistPoints (fun _ ↦ rfl) hj g Y)) (q + h) (J Y v) :=
+        J_twist Y g _ (twistGenericCoeff _) (hodgeTate_actsAs_generic hθ (toGp g)) v
       _ = B Y (ε (algebraMap _ _ (cyclotomicGp (toGp g)⁻¹).val) ^ h • ξ) := by
-        -- `g` multiplies `ξ` by this scalar
         have h_weight := h_den.injective_restrictToPairs
           (hodgeTateMap_galois_twist h_fix hξ (hε_section _))
         rw [hv]
         refine (Comparison.map_pull_eq_pull_map (hom_ext fun c _ ↦ ?_) ..).symm.trans
           (congrArg (B Y) h_weight)
-        -- The twist of points is compatible with passing to `c[1/p]`: functoriality of `Spec`.
         refine congrArg FreeAddCommGroup.of (congrArg ULift.up (Over.OverMorphism.ext ?_))
         exact
           (Spec.map_comp_assoc (CommRingCat.ofHom (algebraMap c.ProdRing c.GenericRing)) (𝟙 _)
             _).symm.trans
           (Spec.map_comp_assoc (𝟙 _) (CommRingCat.ofHom (algebraMap c.ProdRing c.GenericRing)) _)
       _ = J Y ((cyclotomicGp (toGp g) ^ (-h : ℤ)).val • v) := by
-        simp [algebra_compatible_smul (PadicAlgCl p), J_semi, hv]
-  · -- Naturality of `hodgeTateMap`, `restrictToPairs`, `J` and `B` in `u`.
-    simp only [HodgeH.baseChange_map, hodgeTateMap_map, hξ, ← restrictToPairs_map, J_nat, hv,
+        simp only [map_inv, map_units_inv, map_inv₀, inv_pow, map_smul, zpow_neg, zpow_natCast,
+          Units.inv_pow_eq_pow_inv, algebra_compatible_smul (PadicAlgCl p), map_pow,
+          Algebra.algebraMap_self, RingHom.id_apply, J_semi, hv]
+  · simp only [HodgeH.baseChange_map, hodgeTateMap_map, hξ, ← restrictToPairs_map, J_nat, hv,
       LinearMap.comp_apply, LinearEquiv.coe_coe, LinearMap.coe_mk, LinearMap.coe_toAddHom]
-    -- It remains that `B` commutes with the pull-back along `u`: `B` is `mapₗ` along the maps
-    -- `toGenericPoints`, which are natural in the scheme.
     rw [(B W).symm_apply_eq.mpr]
-    -- `τ Z'` is that map, typed with the source of `B Z'`, so that unification does not unfold `B`
-    let τ (Z' : Over (Spec R)) : freeAb.obj (testPoints.obj Z') ⟶
-        genericOver ⋙ restrictAlg E k ⋙ freeAb (algPointsOf E R Z') := by
-      apply freeAb.map (toGenericPoints k h_compat Z')
-    refine (map_comp _ (τ Y) ξ).symm.trans (.trans ?_ (map_comp (τ W) _ ξ))
-    -- the two composite maps of points agree
-    exact congrArg (H.map genericCoeff · (q + h) ξ) hom_ext
+    exact hodgeTate_natural_aux u (q + h) (τ W) (τ Y) (hom_ext fun _ _ ↦ rfl) ξ
 
 end HodgeTateVectors
