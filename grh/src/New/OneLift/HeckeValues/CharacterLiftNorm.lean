@@ -344,7 +344,7 @@ lemma LValueData.blockMass_eq_blockMeanSquare_div :
     _ = X.blockMeanSquare / stdLevelIndex X.chosenLevel := by
         simp only [X.stdLevelIndex_chosenLevel, blockMeanSquare, h_twist, prod_div_distrib,
           prod_inv_distrib]
-        ring
+        rw [div_mul_eq_div_div_swap, inv_mul_eq_div]
 
 /-- Let `F = X.descentPair.blockDatum` be the finite datum given by the function
 `X.descentPair.blockFn` of columns modulo the places of `X` and by the vacuum at the other finite
@@ -395,7 +395,8 @@ lemma LValueData.blockMeanSquare_mul_relIndex_mul_prod_eq_pow :
           (1 - ((X.twistPlace i).q ^ card n : ℂ)⁻¹)⁻¹ := by
         simp only [blockMeanSquare, X.relIndex_descentResidueLevel, prod_sum_type, prod_mul_distrib,
           Sum.elim_inl, Sum.elim_inr]
-        ring
+        conv_lhs => lhs; rw [mul_mul_mul_comm]
+        exact mul_mul_mul_comm ..
     _ = _ := by simp [h_chosen, h_twist, prod_pow]
 
 /-- For lift data `X` let `v` be the Fock vector (`polyVector`) of the polynomial `fockPoly η` of
@@ -551,7 +552,8 @@ lemma LValueData.inner_trivialLift_self_eq_L [WeilData E]
   -- The inner product formula gives the squared norm of `Θ_W 1` by the sum of the coefficients of
   -- the vacuum. This sum is the Euler product `L(k) / ζ_F(2 k)` without the places of `X`. The
   -- omitted factors of `ζ_F(2 k)` combine with the index and the mean square at the level.
-  obtain rfl : k = card n / 2 := by lia
+  have h_card : 2 < card n := by omega
+  obtain rfl : k = card n / 2 := by omega
   have h_index : (∏ i, ((X.chosenPlace i).q - 1) : ℕ) = (stdLevelIndex X.chosenLevel : ℂ) := by
     simp [X.stdLevelIndex_chosenLevel]
   have h_euler : vacuumSum Unit (card n) X.descentPair.charV X.places.conjClosureᶜ =
@@ -564,9 +566,12 @@ lemma LValueData.inner_trivialLift_self_eq_L [WeilData E]
     eulerProd_eq_exp_neg_tsum_log_of_norm_le_one norm_placeSign_le (Nat.one_lt_cast.2 hk)], ?_⟩
   -- The mean square, the index and the omitted factors are collected into `N(Q) ^ (2 k - 1)`.
   rw [X.trivialLift_eq_smul_thetaLift, inner_smul_left, inner_smul_right, map_natCast,
-    X.inner_thetaLift_constForm_self (by lia), h_euler, h_index,
+    X.inner_thetaLift_constForm_self h_card, h_euler, h_index,
     ← X.blockMeanSquare_mul_relIndex_mul_prod_eq_pow, Set.top_eq_univ, Set.top_eq_univ]
-  field_simp
+  -- Cancel the level index before rearranging the remaining factors.
+  have hi : (stdLevelIndex X.chosenLevel : ℂ) ≠ 0 := by simp
+  simp only [← mul_assoc (stdLevelIndex X.chosenLevel : ℂ), mul_div_cancel₀ _ hi]
+  ring
 
 end New
 
