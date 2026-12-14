@@ -99,7 +99,8 @@ theorem TensorChain.lift_kernelLift_map_omega (a : ∀ j : ℕ, Gf E (n j))
               (map (fun i : ℕ ↦ (k i).ω (a i, a (i + 1))) m r)) =
           algFormRep κ (e (m + 1)) (a (m + 1))
             ((k m).lift s (lift (fun i : ℕ ↦ (k i).lift) φ m r)) := by
-      rw [ih r, lift_equivariant]
+      exact (congrArg ((k m).lift ((k m).ω (a m, a (m + 1)) s)) (ih r)).trans
+        ((k m).lift_equivariant (a m) (a (m + 1)) s _)
     have h_maps : lift (fun i : ℕ ↦ (k i).lift) (algFormRep κ (e 0) (a 0) φ) (m + 1) ∘ₗ
           map (fun i : ℕ ↦ (k i).ω (a i, a (i + 1))) (m + 1) =
         algFormRep κ (e (m + 1)) (a (m + 1)) ∘ₗ lift (fun i : ℕ ↦ (k i).lift) φ (m + 1) :=
@@ -143,8 +144,11 @@ lemma chain_equivariant {φ : AlgForm (n 0) κ (e 0)}
     (Φ : (j : ℕ) → S j) (j : ℕ) :
     chain k (fun i : ℕ ↦ (k i).ω (a i, (a (i + 1)).val) (Φ i)) j φ =
       algFormRep κ (e j) (a j).val (chain k Φ j φ) := by
-  have h_fix : algFormRep κ (e 0) (a 0).val φ = φ := by simpa using hφ (a 0)
-  simpa [chain, h_fix] using lift_kernelLift_map_omega k (fun i : ℕ ↦ (a i).val) φ j (pure Φ j)
+  induction j with
+  | zero => simpa [chain, compUpTo] using (hφ (a 0)).symm
+  | succ j ih =>
+    exact (congrArg ((k j).lift ((k j).ω (a j, a (j + 1)) (Φ j))) ih).trans
+      ((k j).lift_equivariant (a j) (a (j + 1)) (Φ j) _)
 
 /-- The chain of p pairs of theta lifts, the i-th pair with datum Φ_i in S_{2i} ⊗ S_{2i+1}: a
 linear map from forms of stage 0 to forms of stage 2p. -/
@@ -257,7 +261,8 @@ theorem IsJointlyInvariant.sum_chain_eq_sum_kernelProduct
     have h_const : K j ≤ rightStabilizer F := fun b hb a ↦ by
       -- `β` is the linear map that gives the value at `a` of the chain of length `j`.
       obtain ⟨β, hβ⟩ := exists_linearMap_chain_eq_apply_pure k j φ a
-      have h_eq := h_inv (Pi.mulSingle j ⟨b, hb⟩) (by simp +contextual [ne_of_gt]) (T a β)
+      have h_eq := h_inv (Pi.mulSingle j ⟨b, hb⟩)
+        (fun i hi ↦ Pi.mulSingle_eq_of_ne (Nat.ne_of_gt hi) _) (T a β)
       simp only [hT, ← hβ, chain_equivariant k hφ] at h_eq
       simpa [integrand, omega_omega] using h_eq
     have h_classes : classIntegral stdRatPoints (K j) F = ∑ r : StdClasses (K j), F r.out := by
@@ -270,9 +275,10 @@ theorem IsJointlyInvariant.sum_chain_eq_sum_kernelProduct
     let L' (x : X) : (WeylIndex (n j) κ → ℂ) →ₗ[ℂ] M :=
       L x ∘ₗ (k j).jetMap ((k j).ω (r.out, g (j + 1)) (Φ x j))
     have h_inv' : IsJointlyInvariant k j s L' Φ := fun a ha β ↦ by
-      simpa [L', hT, ha, Prod.mk_one_one] using h_inv a (fun i hi ↦ ha i (by omega)) (T r.out β)
+      simpa [L', hT, ha, Prod.mk_one_one] using
+        h_inv a (fun i hi ↦ ha i (Nat.le_of_succ_le hi)) (T r.out β)
     simpa [F, integrand, L', kernelProduct, classPoints, compUpTo] using
-      ih h_inv' (fun i hi ↦ h_free i (by omega)) (Function.update g j r.out)
+      ih h_inv' (fun i hi ↦ h_free i (Nat.lt_succ_of_lt hi)) (Function.update g j r.out)
 
 omit [∀ j, IsLevel (K j)] in
 /-- Let `P j g v` be a property of a point `g` of the group of stage `j` and a vector `v` of the
@@ -288,7 +294,7 @@ lemma kernelProduct_induction (P : ∀ j : ℕ, Gf E (n j) → (WeylIndex (n j) 
     P m (g m) (kernelProduct k Φ φ g m) := by
   induction m with
   | zero => exact h_base (g 0)
-  | succ j ih => exact h_step j j.lt_succ_self _ _ _ (ih fun i hi ↦ h_step i (by omega))
+  | succ j ih => exact h_step j j.lt_succ_self _ _ _ (ih fun i hi ↦ h_step i (Nat.lt_succ_of_lt hi))
 
 omit [∀ j, IsLevel (K j)] in
 /-- Let `size j g v` be a size of a vector `v` of the Weyl module of stage `j` at a point `g`, and
